@@ -32,13 +32,15 @@ def cluster_coefficients(positions, p_scat, k, origin, lmax=None):
     p_cluster = np.zeros([2, rmax], dtype=complex)
 
     for i in range(Nparticles):
-        if np.all(positions[i] == origin):
+        rij = origin - positions[i]
+        rad = np.linalg.norm(rij)
+
+        if rad < 1e-15:
             p_cluster[0, :rmax_in] += p_scat[i, 0, :rmax_in]
             p_cluster[1, :rmax_in] += p_scat[i, 1, :rmax_in]
             continue
 
-        rij = origin - positions[i]
-        rad, theta, phi = coordinates.cart_to_sph(*rij)
+        _, theta, phi = coordinates.cart_to_sph(*rij)
 
         for r, n, m in mode_indices(lmax):
             for rp, v, u in mode_indices(lmax_in):
