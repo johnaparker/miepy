@@ -10,7 +10,7 @@ MiePy solves the electrodynamics of a collection of spherical or non-spherical s
 </p>
 
 <p align="center">
-  <img src="https://jparker.nyc3.digitaloceanspaces.com/gallery/em_three_np_contours.png" width="500" alt="Three particle system">
+  <img src="https://files.johnaparker.com/gallery/em_three_np_contours.png" width="500" alt="Three particle system">
   <br>
   <em>3D electric field contours around three metal nanoparticles</em>
 </p>
