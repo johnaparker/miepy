@@ -29,6 +29,13 @@ pytest tests/test_cluster.py::test_off_center_particle
 - CMake orchestrates building C++ extensions
 - Material database is automatically extracted from `src/miepy/materials/database.zip` during build
 
+### Wheel CI
+`.github/workflows/release.yml` builds and tests the wheels on every platform:
+- **Pull requests and merges to `main`** that touch the build files or `cpp/`: only the latest Python, nothing is published. A new push cancels the pull request's running build. Changes to Python code alone don't trigger it.
+- **Releases** (started by hand with a version tag): every supported Python, then published to PyPI and GitHub.
+- When adding a Python version, update both lists in `CIBW_BUILD`.
+- The libraries built by vcpkg are cached. vcpkg rebuilds them if the compiler, triplet or port changes, and editing the workflow or updating vcpkg starts a new cache.
+
 ### Dependencies
 Required for building from source:
 - CMake (C++ build system)

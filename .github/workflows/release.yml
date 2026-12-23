@@ -7,18 +7,29 @@ on:
         description: 'Version tag (e.g., v1.2.3)'
         required: true
         type: string
-  # Build and test every wheel, without publishing, when a pull request touches the build
+  # When a pull request touches the build, build and test the wheels for the latest Python without publishing
   pull_request:
-    paths:
+    paths: &build-paths
       - .github/workflows/release.yml
       - pyproject.toml
       - CMakeLists.txt
       - cpp/**
       - vcpkg
       - vcpkg.json
+  # Do the same after a merge, which fills the dependency cache that new pull requests start from
+  # (they can't see each other's caches, only the ones of main)
+  push:
+    branches: [main]
+    paths: *build-paths
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels its running build. Every other run is in a group of its own, so a release
+# is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-sdist:
@@ -114,10 +125,32 @@ jobs:
             make
             unzip
 
+      # vcpkg stores each library it builds (GSL is the slow one) as an archive named after a hash of everything that
+      # went into it, including the compiler, and only uses an archive if that hash still matches. The key adds what
+      # vcpkg does not hash, such as the environment variables in this file.
+      - name: Prepare C++ dependency cache
+        id: vcpkg
+        shell: bash
+        run: |
+          mkdir -p vcpkg-cache
+          echo "commit=$(git rev-parse HEAD:vcpkg)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore C++ dependencies
+        id: restore
+        uses: actions/cache/restore@v6
+        with:
+          path: vcpkg-cache
+          key: vcpkg-${{ matrix.os }}-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('.github/workflows/release.yml') }}-
+          restore-keys: vcpkg-${{ matrix.os }}-${{ steps.vcpkg.outputs.commit }}-${{ hashFiles('.github/workflows/release.yml') }}-
+
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.4.0
         env:
-          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp315-*
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+          # Linux builds in a container, where cibuildwheel mounts the runner's file system at /host
+          CIBW_ENVIRONMENT_LINUX: VCPKG_DEFAULT_BINARY_CACHE=/host${{ github.workspace }}/vcpkg-cache
+          # Releases build every supported Python, everything else only the latest
+          CIBW_BUILD: ${{ github.event_name == 'workflow_dispatch' && 'cp311-* cp312-* cp313-* cp314-* cp315-*' || 'cp315-*' }}
           CIBW_SKIP: "*-musllinux_* *-win32"
           # Linux: Use manylinux_2_28 (AlmaLinux 8, modern toolchain)
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
@@ -153,6 +186,14 @@ jobs:
           CIBW_TEST_COMMAND_LINUX: >
             python -c "import miepy; assert miepy.has_extended_precision(), 'built without libquadmath'" &&
             pytest {project}/tests
+
+      # The key ends with a hash of the archives, so a cache is saved only when vcpkg had to build something
+      - name: Save C++ dependencies
+        if: ${{ !cancelled() && !endsWith(steps.restore.outputs.cache-matched-key, hashFiles('vcpkg-cache/**')) }}
+        uses: actions/cache/save@v6
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.restore.outputs.cache-primary-key }}${{ hashFiles('vcpkg-cache/**') }}
 
       - name: Upload wheels
         uses: actions/upload-artifact@v7
