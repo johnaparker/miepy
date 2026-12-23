@@ -1,4 +1,24 @@
 ## 1.2.0 - 2026-12-22
+### Upgrading from 1.1
+**Install separately, if you use them:**
+- VPython, for `miepy.visualize`: `pip install "miepy[visual]"`
+- numpy-quaternion, for `import quaternion` or anything `miepy.quaternion` does not cover
+- pandas, sympy and tqdm
+
+**Results that change** (1.1 was wrong; rerun anything that relied on these):
+- Sources: `dft_beam` at more than one wavelength, `point_dipole` angular far-fields, and plane waves with negative `theta`
+- Particles: off-center `sphere_cluster_particle`, magnetic spheres, `cylinder` with a custom `Nint`, and particles that differ only in `tmatrix_lmax`
+- Lattices at oblique incidence, and an `interface` that is away from `z=0` or lit from above
+- `cluster.E_angular`, `H_angular` and `microscope`, whose values are also about 1e6 times smaller because of a larger default radius
+- Multipole cross-sections with a particle within a few nm of the origin
+
+**New errors**, where 1.1 gave a wrong answer: `standing=True`, magnetic non-spherical particles, a list of materials of the wrong length, and positions outside of a 2D `grid_interpolate_source`
+
+**New warnings:**
+- The default solver did not converge, so the slower exact solver was used
+- `cluster` fields within the circumscribing sphere of a non-spherical or core-shell particle are now NaN instead of 0; pass `mask=True` to get 0
+
+### Changes
 - Python 3.14 and 3.15 wheels
 - Far fewer dependencies: only numpy, scipy, matplotlib and pyyaml are required, with lower minimum versions. pandas, sympy, tqdm, numpy-quaternion and spherical (and through them numba and spinsfast) are no longer installed
 - VPython is now optional: `miepy.visualize` requires `pip install "miepy[visual]"`
