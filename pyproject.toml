@@ -39,6 +39,8 @@ gpu = [
 ]
 visual = [
     "vpython>=7.6.5",
+    # vpython 7.6.5 imports pkg_resources without declaring it; setuptools 82 removed it
+    "setuptools>=78.1.1,<82",
 ]
 
 [project.scripts]
