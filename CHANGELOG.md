@@ -10,9 +10,11 @@
 - Particles: off-center `sphere_cluster_particle`, magnetic spheres, `cylinder` with a custom `Nint`, and particles that differ only in `tmatrix_lmax`
 - Lattices at oblique incidence, and an `interface` that is away from `z=0` or lit from above
 - `cluster.E_angular`, `H_angular` and `microscope`, whose values are also about 1e6 times smaller because of a larger default radius
-- Multipole cross-sections with a particle within a few nm of the origin
+- Multipole cross-sections with a particle within a few nm of the origin, and fields very close to the center of a sphere
+- `cluster.E_field` and `H_field` inside of spheres, which were 0
+- The sign of the field of `plane_wave.from_string` for x-polarized waves along -y and -z, and y-polarized waves along -x. This matters when adding such a wave to another source; cross-sections and forces of a single wave are the same
 
-**New errors**, where 1.1 gave a wrong answer: `standing=True`, magnetic non-spherical particles, a list of materials of the wrong length, and positions outside of a 2D `grid_interpolate_source`
+**New errors**, where 1.1 gave a wrong answer: `standing=True`, magnetic non-spherical particles, a list of materials of the wrong length, and positions outside of a 2D `grid_interpolate_source`. The axes of that 2D grid must now also be in ascending order
 
 **New warnings:**
 - The default solver did not converge, so the slower exact solver was used
