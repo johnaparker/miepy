@@ -12,7 +12,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "-Wall -Wextra -pedantic -Werror")
 if(WIN32)
   # Windows: No LTO (breaks Python symbol imports with MinGW), no -fPIC (not applicable)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -mavx")
+    # GCC assumes that the stack is 32-byte aligned when it spills or returns AVX vectors, but Windows
+    # only guarantees 16 bytes (GCC bug 54412): use unaligned moves, or the process can crash
+    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -mavx -Wa,-muse-unaligned-vector-move")
   else()
     set(CMAKE_CXX_FLAGS_RELEASE "-O3")
   endif()

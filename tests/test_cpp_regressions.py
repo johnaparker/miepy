@@ -121,6 +121,18 @@ def test_converged_solver_does_not_warn():
         low_loss_grid(gap=30)
 
 
+@pytest.mark.parametrize("method", [miepy.solver.bicgstab, miepy.solver.exact])
+@pytest.mark.parametrize("size", [1, 2, 3, 4, 8, 12, 16])
+def test_solve_small_system(size, method):
+    """Systems with fewer rows than threads crashed on Windows due to misaligned AVX instructions."""
+    rng = np.random.default_rng(0)
+    A = (rng.normal(size=(size, size)) + 1j * rng.normal(size=(size, size))) / (10 * size)
+    b = rng.normal(size=size) + 1j * rng.normal(size=size)
+    x = interactions.solve_linear_system(A, b, method)
+
+    assert np.allclose(x + A @ x, b, rtol=0, atol=1e-4)
+
+
 def test_unsolvable_system_warns():
     with pytest.warns(RuntimeWarning, match="could not be solved"):
         interactions.solve_linear_system(
