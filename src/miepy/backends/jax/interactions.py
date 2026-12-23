@@ -6,6 +6,7 @@ The T-matrix assembly uses a two-phase design:
 """
 
 import functools
+import warnings
 from math import factorial
 
 import numpy as np
@@ -321,10 +322,10 @@ def _make_jit_solvers():
         return jnp.linalg.solve(A, b)
 
     @jax.jit
-    def _solve_bicgstab(A, b):
+    def _solve_bicgstab(A, b, x0):
         matvec = lambda v: A @ v
-        x, info = jsla.bicgstab(matvec, b, tol=1e-5, maxiter=1000)
-        return x
+        x, info = jsla.bicgstab(matvec, b, x0=x0, tol=1e-5, maxiter=1000)
+        return x, jnp.linalg.norm(b - matvec(x)) / jnp.linalg.norm(b)
 
     return _solve_exact, _solve_bicgstab
 
@@ -365,6 +366,20 @@ def solve_linear_system_jax(agg_tmatrix, p_src, method):
     if method == miepy.solver.exact:
         x = solve_exact(A, b)
     else:
-        x = solve_bicgstab(A, b)
+        x, residual = solve_bicgstab(A, b, jnp.zeros_like(b))
+        # restart if the true residual differs from the residual tracked by the solver
+        for _ in range(3):
+            if residual <= 1e-5 or not jnp.isfinite(residual):
+                break
+            x, residual = solve_bicgstab(A, b, x)
+
+        if not residual <= 1e-5:
+            warnings.warn(
+                "The BiCGSTAB solver did not converge, so the exact solver was used instead. "
+                "Set method=miepy.solver.exact to skip the BiCGSTAB attempt.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+            x = solve_exact(A, b)
 
     return np.asarray(x).reshape(Nparticles, 2, rmax)

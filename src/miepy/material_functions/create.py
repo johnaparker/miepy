@@ -136,12 +136,11 @@ class data_material(material):
 
     def __repr__(self):
         if self.name is None:
-            return f"date_material(wavelengh_range=[{self.wavelength[0]:.2e}, {self.wavelength[-1]:.2e}])"
+            return f"data_material(wavelength_range=[{self.wavelength[0]:.2e}, {self.wavelength[-1]:.2e}])"
         else:
             return super().__repr__()
 
 
-# TODO fix and test
 def drude_lorentz(wp, sig, f, gam, magnetic_only=False, eps_inf=1, name=None):
     """Create a function_material using a Drude-Lorentz function.
     All arguments must be in eV units.
@@ -160,26 +159,23 @@ def drude_lorentz(wp, sig, f, gam, magnetic_only=False, eps_inf=1, name=None):
     sig = np.asarray(sig)
     f = np.asarray(f)
     gam = np.asarray(gam)
-    wav = np.asarray(wav)
 
     if len(sig.shape) == 1:
-        size = len(sig)
         c = np.array([0, 1]) if magnetic_only else np.array([1, 0])
         wp = np.array([wp, wp]) * c
         sig = np.array([sig, sig])
         f = np.array([f, f])
         gam = np.array([gam, gam])
 
-    Nfreq = len(wav)
     size = len(sig[0])
-    omega = 2 * np.pi * constants.c * constants.hbar / (constants.e * wav * 1e-9)
 
-    eps = eps_inf * np.ones(Nfreq, dtype=complex)
-    mu = np.ones(Nfreq, dtype=complex)
-    for i in range(size):
-        eps_add = sig[0, i] * wp[0] ** 2 / (f[0, i] ** 2 - omega**2 - 1j * omega * gam[0, i])
-        mu_add = sig[1, i] * wp[1] ** 2 / (f[1, i] ** 2 - omega**2 - 1j * omega * gam[1, i])
-        eps += eps_add
-        mu += mu_add
+    def lorentz_sum(idx, constant, wavelength):
+        omega = wavelength_to_energy(wavelength)
+        poles = [sig[idx, i] * wp[idx] ** 2 / (f[idx, i] ** 2 - omega**2 - 1j * omega * gam[idx, i]) for i in range(size)]
+        return complex(constant + sum(poles))
 
-    return data_material(wav, eps, mu, name=name)
+    return function_material(
+        lambda wavelength: lorentz_sum(0, eps_inf, wavelength),
+        lambda wavelength: lorentz_sum(1, 1.0, wavelength),
+        name=name,
+    )

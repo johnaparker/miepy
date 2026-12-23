@@ -1,7 +1,8 @@
 #include "special.hpp"
+#include "validate.hpp"
 #include <cmath>
 #include <algorithm>
-#include <gsl/gsl_sf_bessel.h>
+#include <limits>
 #include <gsl/gsl_sf_coupling.h>
 #include <gsl/gsl_sf_legendre.h>
 #ifdef MIEPY_VALIDATE_GAUNT
@@ -16,75 +17,140 @@ double factorial(double n) {
     return std::tgamma(n+1);
 }
 
-// if n>z, the iterative jn's may not converge
-complex<double> spherical_jn(int n, complex<double> z, bool derivative) {
-    if (!derivative) {
-        //return complex<double>(gsl_sf_bessel_jl(n, z), gsl_sf_bessel_yl(n, z));
-        complex<double> sin_z = sin(z);
-        complex<double> cos_z = cos(z);
+// j_{n+1}(z)/j_n(z) from its continued fraction, evaluated using the modified Lentz method
+template <typename T>
+static T spherical_jn_ratio(int n, T z) {
+    const double tiny = 1e-300;
+    const double eps = std::numeric_limits<double>::epsilon();
 
-        complex<double> jn_2p = sin_z/z;
-        complex<double> jn = jn_2p;
+    T f = double(2*n + 3)/z;
+    T C = f;
+    T D = 0;
 
-        if (n > 0) {
-            complex<double> jn_p = jn_2p/z - cos_z/z;
-            jn = jn_p;
+    for (int i = 2; i < 100000; i++) {
+        T b = double(2*n + 2*i + 1)/z;
+        D = b - D;
+        C = b - 1.0/C;
+        if (std::abs(D) < tiny) D = tiny;
+        if (std::abs(C) < tiny) C = tiny;
+        D = 1.0/D;
 
-            for (int i = 2; i <= n; i++) {
-                jn = double(2*i - 1)/z*jn_p - jn_2p;
-                jn_2p = jn_p;
-                jn_p = jn;
-            }
-        }
-
-        return jn;
+        T delta = C*D;
+        f *= delta;
+        if (std::abs(delta - 1.0) < 2*eps)
+            break;
     }
-    else {
-        return spherical_jn(n-1, z) - double(n+1)/z*spherical_jn(n, z);
-    }
+
+    return 1.0/f;
 }
 
-double spherical_yn(int n, double z, bool derivative) {
-    if (derivative)
-        return spherical_yn(n-1, z) - (n+1)/z*spherical_yn(n, z);
+// j_n(z) for n >= 0 and T = double or complex<double>
+//
+// Upward recursion in n multiplies rounding errors by up to ~|y_n/j_n|, which diverges as z -> 0:
+// it is only used where that factor is of order 1. Otherwise, j_n is the minimal solution of the
+// recurrence and is obtained by recursing downward and normalizing with j_0 or j_1.
+template <typename T>
+static T spherical_jn_stable(int n, T z) {
+    const double z_abs = std::abs(z);
+    if (!std::isfinite(z_abs))
+        return std::numeric_limits<double>::quiet_NaN();
 
-    return gsl_sf_bessel_yl(n, z);
+    // leading term of the power series
+    if (z_abs < 1e-8) {
+        T jn = 1;
+        for (int i = 1; i <= n; i++)
+            jn *= z/double(2*i + 1);
+        return jn;
+    }
+
+    const T j0 = std::sin(z)/z;
+    if (n == 0)
+        return j0;
+    const T j1 = (j0 - std::cos(z))/z;
+
+    const bool is_real = std::imag(z) == 0;
+    if (n <= z_abs && (is_real || double(n)*n <= z_abs)) {
+        T jn_2p = j0;
+        T jn_p = j1;
+        for (int i = 2; i <= n; i++) {
+            T jn = double(2*i - 1)/z*jn_p - jn_2p;
+            jn_2p = jn_p;
+            jn_p = jn;
+        }
+        return jn_p;
+    }
+
+    // f_n = scale*j_n, recursing down to f_1 and f_0
+    double scale = 1;
+    T f_next = spherical_jn_ratio(n, z);
+    T f = 1;
+    for (int i = n; i > 0; i--) {
+        T f_prev = double(2*i + 1)/z*f - f_next;
+        f_next = f;
+        f = f_prev;
+
+        if (std::abs(f) > 1e200) {
+            f *= 1e-200;
+            f_next *= 1e-200;
+            scale *= 1e-200;
+        }
+    }
+
+    // near a zero of j_0, j_1 is the accurate normalization (and vice versa)
+    if (std::abs(j0) >= std::abs(j1))
+        return scale*(j0/f);
+    return scale*(j1/f_next);
+}
+
+complex<double> spherical_jn(int n, complex<double> z, bool derivative) {
+    require(n >= 0, "spherical_jn: n must be non-negative");
+
+    if (!derivative)
+        return spherical_jn_stable(n, z);
+    if (n == 0)
+        return -spherical_jn_stable(1, z);
+    if (z == 0.0)
+        return (n == 1) ? 1/3.0 : 0.0;
+    return spherical_jn_stable(n-1, z) - double(n+1)/z*spherical_jn_stable(n, z);
+}
+
+// y_n is the dominant solution of the recurrence, so that upward recursion is stable
+double spherical_yn(int n, double z, bool derivative) {
+    require(n >= 0, "spherical_yn: n must be non-negative");
+
+    if (derivative) {
+        if (n == 0)
+            return -spherical_yn(1, z);
+        return spherical_yn(n-1, z) - (n+1)/z*spherical_yn(n, z);
+    }
+
+    if (z == 0)
+        return -std::numeric_limits<double>::infinity();
+
+    double yn_2p = -cos(z)/z;
+    if (n == 0)
+        return yn_2p;
+
+    double yn_p = (yn_2p - sin(z))/z;
+    for (int i = 2; i <= n; i++) {
+        if (std::isinf(yn_p))
+            return yn_p;
+        double yn = (2*i - 1)/z*yn_p - yn_2p;
+        yn_2p = yn_p;
+        yn_p = yn;
+    }
+
+    return yn_p;
 }
 
 complex<double> spherical_hn(int n, double z, bool derivative) {
-    if (!derivative) {
-        //return complex<double>(gsl_sf_bessel_jl(n, z), gsl_sf_bessel_yl(n, z));
-        double sin_z = sin(z);
-        double cos_z = cos(z);
+    require(n >= 0, "spherical_hn: n must be non-negative");
 
-        double jn_2p = sin_z/z;
-        double jn = jn_2p;
-
-        double yn_2p = -cos_z/z;
-        double yn = yn_2p;
-
-        if (n > 0) {
-            double jn_p = jn_2p/z - cos_z/z;
-            double yn_p = yn_2p/z - jn_2p;
-            jn = jn_p;
-            yn = yn_p;
-
-            for (int i = 2; i <= n; i++) {
-                jn = (2*i - 1)/z*jn_p - jn_2p;
-                jn_2p = jn_p;
-                jn_p = jn;
-
-                yn = (2*i - 1)/z*yn_p - yn_2p;
-                yn_2p = yn_p;
-                yn_p = yn;
-            }
-        }
-
-        return std::complex<double>(jn, yn);
-    }
-    else {
-        return spherical_hn(n-1, z) - (n+1)/z*spherical_hn(n, z);
-    }
+    if (!derivative)
+        return complex<double>(spherical_jn_stable(n, z), spherical_yn(n, z));
+    if (n == 0)
+        return -spherical_hn(1, z);
+    return spherical_hn(n-1, z) - (n+1)/z*spherical_hn(n, z);
 }
 
 ComplexArray spherical_hn_recursion(int nmax, double z) {
@@ -116,60 +182,72 @@ complex<double> spherical_hn_2(int n, double z, bool derivative) {
 }
 
 double riccati_1(int n, double z, bool derivative) {
-    double jn = gsl_sf_bessel_jl(n, z);
-    if (!derivative) {
-        return z*jn;
-    }
-    else {
-        double jn_d = gsl_sf_bessel_jl(n-1, z) - (n+1)/z*jn;
-        return z*jn_d + jn;
-    }
+    require(n >= 0, "riccati_1: n must be non-negative");
+
+    if (!derivative)
+        return z*spherical_jn_stable(n, z);
+    if (n == 0)
+        return cos(z);
+    return z*spherical_jn_stable(n-1, z) - n*spherical_jn_stable(n, z);
 }
 
 double riccati_2(int n, double z, bool derivative) {
-    double yn = gsl_sf_bessel_yl(n, z);
-    if (!derivative) {
-        return -z*yn;
-    }
-    else {
-        double yn_d = gsl_sf_bessel_yl(n-1, z) - (n+1)/z*yn;
-        return -z*yn_d - yn;
-    }
+    require(n >= 0, "riccati_2: n must be non-negative");
+
+    if (n == 0)
+        return derivative ? -sin(z) : cos(z);
+    if (z == 0)
+        return derivative ? -std::numeric_limits<double>::infinity() : std::numeric_limits<double>::infinity();
+    if (!derivative)
+        return -z*spherical_yn(n, z);
+    return n*spherical_yn(n, z) - z*spherical_yn(n-1, z);
 }
 
 double riccati_3(int n, double z, bool derivative) {
     return riccati_2(n, z, derivative) - riccati_1(n, z, derivative);
 }
 
-// create and return Eigen array instead
-// better performance for direct evaluation (especially when n=1) compared to scipy/sympy
-// it may be worth included direct n=2 (still better than recursive)
-// z is always equal to cos(theta) -- simplifies the n=(1,2) equations
-double associated_legendre(int n, int m, double z, bool derivative) {
-    if (!derivative) {
-        if (n == 1) {
-            if (m == 0)
-                return z;
-            if (m == 1)
-                return sqrt(1 - pow(z,2));
-            if (m == -1)
-                return -sqrt(1 - pow(z,2))/2;
-        }
-        auto size = gsl_sf_legendre_array_n(n);
-        auto index = gsl_sf_legendre_array_index(n, abs(m));
-        double *result = new double[size];
-        gsl_sf_legendre_array(GSL_SF_LEGENDRE_NONE, n, z, result);
-        double leg = result[index];
-        delete[] result;
+// P_n^m for m >= 0 (without the Condon-Shortley phase), where cos_theta = z and sin_theta = sqrt(1 - z^2)
+// If over_sin is true, compute P_n^m/sin(theta) for m >= 1, which is finite at the poles
+static double legendre(int n, int m, double cos_theta, double sin_theta, bool over_sin=false) {
+    if (m > n)
+        return 0;
 
-        if (m < 0) {
-            //double factor = std::tgamma(n + m + 1)/std::tgamma(n - m + 1);
-            double factor = pow(-1, m)*factorial(n+m)/factorial(n-m);
-            return factor*leg;
-        }
-        else {
-            return leg;
-        }
+    double p_2p = 1;
+    for (int i = 1; i <= m; i++) {
+        p_2p *= 2*i - 1;
+        if (!(over_sin && i == 1))
+            p_2p *= sin_theta;
+    }
+    if (n == m)
+        return p_2p;
+
+    double p_p = (2*m + 1)*cos_theta*p_2p;
+    for (int i = m + 2; i <= n; i++) {
+        double p = ((2*i - 1)*cos_theta*p_p - (i + m - 1)*p_2p)/(i - m);
+        p_2p = p_p;
+        p_p = p;
+    }
+
+    return p_p;
+}
+
+// P_n^{-m}/P_n^m for m > 0
+static double legendre_negative_factor(int n, int m) {
+    return ((m % 2 == 0) ? 1 : -1)*factorial(n-m)/factorial(n+m);
+}
+
+double associated_legendre(int n, int m, double z, bool derivative) {
+    require(n >= 0, "associated_legendre: n must be non-negative");
+
+    if (!derivative) {
+        if (abs(m) > n)
+            return 0;
+        if (!(std::abs(z) <= 1))
+            return std::numeric_limits<double>::quiet_NaN();
+
+        double leg = legendre(n, abs(m), z, sqrt((1 - z)*(1 + z)));
+        return (m < 0) ? legendre_negative_factor(n, -m)*leg : leg;
     }
     // TODO: implement
     else {
@@ -203,73 +281,41 @@ Array associated_legendre_recursion(int nmax, double z) {
     return ret;
 }
 
-// combine below into pi_tau_func that computes both and returns as a tuple
-// take the sympy reduced expressions for n=1,2 and use for direct computation
-//          best case: recurse upward after n=2
+// pi and tau are evaluated using expressions that remain finite and accurate near theta = 0 and PI,
+// rather than dividing by sin(theta) or differentiating P_n^m(z) at z = +/-1
 double pi_func(int n, int m, double theta) {
-    if (theta == 0) {
-        if (m == 1)
-            return n*(n+1)/2.0;
-        else if (m == -1)
-            return 1/2.0;
-        else
-            return 0;
-    }
-    else if (theta == PI) {
-        if (m == 1)
-            return pow(-1, n+1)*n*(n+1)/2.0;
-        else if (m == -1)
-            return pow(-1, n+1)/2.0;
-        else
-            return 0;
-    }
-    else {
-        double z = cos(theta);
-        return m/sin(theta)*associated_legendre(n, m, z);
-    }
+    require(n >= 0, "pi_func: n must be non-negative");
 
+    if (m == 0 || abs(m) > n)
+        return 0;
+
+    double sin_theta = (theta == PI) ? 0 : sin(theta);
+    double sign = (sin_theta < 0) ? -1 : 1;
+    double ret = sign*m*legendre(n, abs(m), cos(theta), std::abs(sin_theta), true);
+    return (m < 0) ? legendre_negative_factor(n, -m)*ret : ret;
 }
 
 double tau_func(int n, int m, double theta) {
-    if (theta == 0) {
-        if (m == 1)
-            return n*(n+1)/2.0;
-        else if (m == -1)
-            return -1/2.0;
-        else
-            return 0;
-    }
-    else if (theta == PI) {
-        if (m == 1)
-            return pow(-1, n)*n*(n+1)/2.0;
-        else if (m == -1)
-            return -pow(-1, n)/2.0;
-        else
-            return 0;
-    }
-    else {
-        double z = cos(theta);
-        auto size = gsl_sf_legendre_array_n(n);
-        auto index = gsl_sf_legendre_array_index(n, abs(m));
-        double *result = new double[size];
-        double *result_p = new double[size];
-        gsl_sf_legendre_deriv_array(GSL_SF_LEGENDRE_NONE, n, z, result, result_p);
-        double leg_p = -sin(theta)*result_p[index];
-        delete[] result;
-        delete[] result_p;
+    require(n >= 0, "tau_func: n must be non-negative");
 
-        if (m < 0) {
-            //double factor = std::tgamma(n + m + 1)/std::tgamma(n - m + 1);
-            double factor = pow(-1, m)*factorial(n+m)/factorial(n-m);
-            return factor*leg_p;
-        }
-        else {
-            return leg_p;
-        }
-    }
+    if (abs(m) > n)
+        return 0;
+
+    double z = cos(theta);
+    double sin_theta = (theta == PI) ? 0 : sin(theta);
+    double sign = (sin_theta < 0) ? -1 : 1;
+    double s = std::abs(sin_theta);
+
+    if (m == 0)
+        return -sign*legendre(n, 1, z, s);
+
+    int M = abs(m);
+    double ret = sign*0.5*(double(n + M)*(n - M + 1)*legendre(n, M-1, z, s) - legendre(n, M+1, z, s));
+    return (m < 0) ? legendre_negative_factor(n, M)*ret : ret;
 }
 
 double wigner_3j(int j1, int j2, int j3, int m1, int m2, int m3) {
+    require(j1 >= 0 && j2 >= 0 && j3 >= 0, "wigner_3j: j1, j2, and j3 must be non-negative");
     return gsl_sf_coupling_3j(2*j1, 2*j2, 2*j3, 2*m1, 2*m2, 2*m3);
 }
 

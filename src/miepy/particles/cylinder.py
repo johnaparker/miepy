@@ -31,7 +31,7 @@ class cylinder(particle):
         self.radius = radius
         self.height = height
         self.extended_precision = extended_precision
-        self.Nint = 200
+        self.Nint = Nint
         self.rounded = rounded
 
         self.tmatrix_lmax = tmatrix_lmax
@@ -49,6 +49,7 @@ class cylinder(particle):
         pass
 
     def compute_tmatrix(self, lmax, wavelength, eps_m, **kwargs):
+        self._require_non_magnetic(wavelength, **kwargs)
         calc_lmax = max(lmax + 2, self.tmatrix_lmax)
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_cylinder(
@@ -81,6 +82,8 @@ class cylinder(particle):
             self.height,
             self.rounded,
             self.extended_precision,
+            self.tmatrix_lmax,
+            self.Nint,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

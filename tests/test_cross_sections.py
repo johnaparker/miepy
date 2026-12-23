@@ -1,7 +1,6 @@
 """Compare analytic cross-sections to integrated Poynting vector for an Ag dimer in x-polarized light."""
 
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -18,7 +17,7 @@ analytic_absorption = np.zeros(separations.shape)
 poynting_scattering = np.zeros(separations.shape)
 poynting_absorption = np.zeros(separations.shape)
 
-for i, separation in enumerate(tqdm(separations)):
+for i, separation in enumerate(separations):
     mie = miepy.sphere_cluster(
         position=[[separation / 2, 0, 0], [-separation / 2, 0, 0]],
         radius=radius,

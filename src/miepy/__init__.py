@@ -4,8 +4,6 @@ Python module to calcuate scattering coefficients of a plane wave incident on a 
 """
 
 # main submodules
-import warnings
-
 from . import (
     backends,
     constants,
@@ -17,6 +15,7 @@ from . import (
     material_functions,
     microscope,
     particles,
+    quaternion,
     sources,
     symmetry,
     tmatrix,
@@ -43,10 +42,6 @@ from .sphere_cluster import sphere_cluster
 from .visual.view3d import visualize
 from .vsh import VSH, cluster_coefficients, expand_E, expand_E_far, expand_H, expand_H_far, mode_indices, vsh_mode
 from .vsh.mode_indices import reduced_index
-
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    import quaternion
 
 
 def has_extended_precision():

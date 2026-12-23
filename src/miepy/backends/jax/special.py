@@ -7,6 +7,7 @@ All array-valued functions use JAX arrays (complex128 where needed).
 Wigner 3j and Gaunt coefficients use plain NumPy (integer-only precomputation).
 """
 
+import jax
 import numpy as np
 import jax.numpy as jnp
 from math import factorial as _factorial
@@ -16,38 +17,75 @@ from math import factorial as _factorial
 # Spherical Bessel functions
 # ---------------------------------------------------------------------------
 
+def _spherical_jn_downward(n, z, j0, j1):
+    """j_n(z) for n >= 1 by downward recursion, normalized using j_0 or j_1."""
+
+    def step(order, f, f_next):
+        return (2 * order + 1) / z * f - f_next, f
+
+    def rescale(*values):
+        factor = jnp.where(jnp.abs(values[0]) > 1e200, 1e-200, 1.0)
+        return tuple(factor * v for v in values)
+
+    # any starting values converge to the ratio j_{n+1}/j_n, if the starting order is large enough
+    start = n * n + n + 50
+
+    def to_n(i, state):
+        return rescale(*step(start - i, *state))
+
+    f, f_next = jax.lax.fori_loop(0, start - n, to_n, (jnp.ones_like(z), jnp.zeros_like(z)))
+
+    def to_zero(i, state):
+        f, f_next, f_n = state
+        return rescale(*step(n - i, f, f_next), f_n)
+
+    f, f_next, f_n = jax.lax.fori_loop(0, n, to_zero, (jnp.ones_like(z), f_next / f, jnp.ones_like(z)))
+
+    # near a zero of j_0, j_1 is the accurate normalization (and vice versa)
+    return jnp.where(jnp.abs(j0) >= jnp.abs(j1), f_n * (j0 / f), f_n * (j1 / f_next))
+
+
 def spherical_jn(n, z, derivative=False):
     """Spherical Bessel function of the first kind j_n(z).
 
-    Forward recursion for complex z. n is a non-negative integer scalar;
-    z may be an array.
+    n is a non-negative integer scalar; z may be a complex array.
+
+    Upward recursion in n is unstable for small z, so it is only used where its rounding
+    errors do not grow. Otherwise, use downward recursion (or a power series for z -> 0).
     """
     z = jnp.asarray(z, dtype=jnp.complex128)
-    sin_z = jnp.sin(z)
-    cos_z = jnp.cos(z)
 
-    jn_prev2 = sin_z / z          # j_0
-    if n == 0 and not derivative:
-        return jn_prev2
+    if derivative:
+        if n == 0:
+            return -spherical_jn(1, z)
+        at_zero = z == 0
+        safe_z = jnp.where(at_zero, 1.0, z)
+        result = spherical_jn(n - 1, safe_z) - (n + 1) / safe_z * spherical_jn(n, safe_z)
+        return jnp.where(at_zero, 1 / 3 if n == 1 else 0.0, result)
 
-    jn_prev1 = jn_prev2 / z - cos_z / z  # j_1
-    if n == 1 and not derivative:
-        return jn_prev1
+    z_abs = jnp.abs(z)
+    small = z_abs < 1e-8
+    upward = (z_abs >= n) & ((z.imag == 0) | (z_abs >= n * n))
 
-    if n >= 2:
-        jn_cur = jn_prev1
-        for i in range(2, n + 1):
-            jn_cur = (2 * i - 1) / z * jn_prev1 - jn_prev2
-            jn_prev2 = jn_prev1
-            jn_prev1 = jn_cur
+    series = jnp.ones_like(z)
+    for i in range(1, n + 1):
+        series = series * z / (2 * i + 1)
 
-    if not derivative:
-        return jn_prev1
+    safe_z = jnp.where(small, 1.0, z)
+    j0 = jnp.sin(safe_z) / safe_z
+    if n == 0:
+        return jnp.where(small, series, j0)
+    j1 = (j0 - jnp.cos(safe_z)) / safe_z
 
-    # Derivative: j_n'(z) = j_{n-1}(z) - (n+1)/z * j_n(z)
-    jn_val = jn_prev1
-    jn_minus1 = spherical_jn(n - 1, z)
-    return jn_minus1 - (n + 1) / z * jn_val
+    jn_prev2, jn_prev1 = j0, j1
+    for i in range(2, n + 1):
+        jn_prev2, jn_prev1 = jn_prev1, (2 * i - 1) / safe_z * jn_prev1 - jn_prev2
+
+    # large z do not use this branch, and would need a larger starting order
+    down_z = jnp.where(upward, 1.0, safe_z)
+    downward = _spherical_jn_downward(n, down_z, jnp.where(upward, 1.0, j0), jnp.where(upward, 1.0, j1))
+
+    return jnp.where(small, series, jnp.where(upward, jn_prev1, downward))
 
 
 def spherical_yn(n, z, derivative=False):

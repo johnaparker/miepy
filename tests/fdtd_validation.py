@@ -563,10 +563,10 @@ def plot_comparison(test_name, meep_data, miepy_data, errors):
 
 def _rotation_matrix(theta, phi):
     """Compute rotation matrix from spherical angles via quaternion."""
-    import quaternion as quat
+    import miepy
 
-    q = quat.from_spherical_coords(theta, phi)
-    return quat.as_rotation_matrix(q), q
+    q = miepy.quaternion.from_spherical_coords(theta, phi)
+    return miepy.quaternion.as_rotation_matrix(q), q
 
 
 def _meep_material_dielectric(index=3.5):
@@ -742,10 +742,9 @@ def _run_cylinder_tilted(resolution):
 
 def _miepy_cylinder_tilted():
     import miepy
-    import quaternion as quat
 
     theta, phi = np.pi / 6, np.pi / 4
-    q = quat.from_spherical_coords(theta, phi)
+    q = miepy.quaternion.from_spherical_coords(theta, phi)
     return (
         miepy.cylinder(
             [0, 0, 0], radius=75 * nm, height=150 * nm, material=miepy.constant_material(3.5**2), orientation=q
@@ -809,10 +808,9 @@ def _run_ellipsoid_rotated(resolution):
 
 def _miepy_ellipsoid_rotated():
     import miepy
-    import quaternion as quat
 
     theta, phi = np.pi / 4, np.pi / 3
-    q = quat.from_spherical_coords(theta, phi)
+    q = miepy.quaternion.from_spherical_coords(theta, phi)
     return (
         miepy.ellipsoid(
             [0, 0, 0], rx=100 * nm, ry=75 * nm, rz=50 * nm, material=miepy.constant_material(3.5**2), orientation=q

@@ -1,7 +1,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.integrate import dblquad
-from tqdm import tqdm
 
 import miepy
 
@@ -22,7 +21,7 @@ def r_dependence():
     y = np.zeros(30)
     rvals = np.linspace(50 * nm, 1500 * nm, len(y))
     # rvals = np.linspace(5000*nm, 8000*nm, len(y))
-    for i, r in enumerate(tqdm(rvals)):
+    for i, r in enumerate(rvals):
         E1 = N(r, THETA, PHI, k)
         M(r, THETA, PHI, k)
 

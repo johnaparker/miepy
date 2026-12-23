@@ -176,8 +176,10 @@ class TestHigherLmax:
     @pytest.fixture(scope="class")
     def clusters(self):
         positions = [[125*nm, 0, 0], [-125*nm, 0, 0]]
+        # Exact solver: BiCGSTAB results only agree to its tolerance of 1e-5, not to the rtol used here
         return _solve_both_backends(
-            positions, radius, Ag, source_x, 600*nm, lmax=4)
+            positions, radius, Ag, source_x, 600*nm, lmax=4,
+            method=miepy.solver.exact)
 
     def test_p_inc(self, clusters):
         cpp, jax_c = clusters

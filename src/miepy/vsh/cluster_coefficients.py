@@ -36,8 +36,8 @@ def cluster_coefficients(positions, p_scat, k, origin, lmax=None):
         rad = np.linalg.norm(rij)
 
         if rad < 1e-15:
-            p_cluster[0, :rmax_in] += p_scat[i, 0, :rmax_in]
-            p_cluster[1, :rmax_in] += p_scat[i, 1, :rmax_in]
+            rmax_min = min(rmax, rmax_in)
+            p_cluster[:, :rmax_min] += p_scat[i, :, :rmax_min]
             continue
 
         _, theta, phi = coordinates.cart_to_sph(*rij)

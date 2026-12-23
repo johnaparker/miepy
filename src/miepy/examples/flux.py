@@ -1,6 +1,5 @@
 import matplotlib.pyplot as plt
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -53,7 +52,7 @@ X, Y, Z = sph_to_cart(r, THETA, PHI)
 tau = np.linspace(-1, 1, sampling)
 phi = np.linspace(0, 2 * np.pi, 2 * sampling)
 
-for sep_idx, separation in enumerate(tqdm(separations)):
+for sep_idx, separation in enumerate(separations):
     flux = np.zeros_like(wavelengths)
 
     for i, wavelength in enumerate(wavelengths):

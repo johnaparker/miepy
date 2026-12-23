@@ -49,7 +49,7 @@ class vsh_source(source):
             x1, x2, x3 = miepy.coordinates.cart_to_sph(x1, x2, x3, origin=self.center)
 
         if far:
-            E = self.N_far(x1, x2, x3, k)
+            E = np.insert(self.N_far(x1, x2, x3, k), 0, 0, axis=0)
         else:
             E = self.N(x1, x2, x3, k)
 
@@ -59,20 +59,20 @@ class vsh_source(source):
             return factor * E
 
     def H_field(self, x1, x2, x3, k, far=False, spherical=False):
-        factor = self.amplitude * np.exp(1j * self.phase)
+        factor = -1j * self.amplitude * np.exp(1j * self.phase)
 
         if not spherical:
             x1, x2, x3 = miepy.coordinates.cart_to_sph(x1, x2, x3, origin=self.center)
 
         if far:
-            E = self.M_far(x1, x2, x3, k)
+            H = np.insert(self.M_far(x1, x2, x3, k), 0, 0, axis=0)
         else:
-            E = self.M(x1, x2, x3, k)
+            H = self.M(x1, x2, x3, k)
 
         if not spherical:
-            return factor * miepy.coordinates.vec_sph_to_cart(E, x2, x3)
+            return factor * miepy.coordinates.vec_sph_to_cart(H, x2, x3)
         else:
-            return factor * E
+            return factor * H
 
     def structure(self, position, k, lmax):
         position = np.asarray(position)
@@ -110,13 +110,13 @@ class vsh_source(source):
         if radius is None:
             radius = 1e6 * 2 * np.pi / k
 
-        return self.H_field(radius, radius, theta, phi, far=True, spherical=True)[1:]
+        return self.H_field(radius, theta, phi, k, far=True, spherical=True)[1:]
 
     def E_angular(self, theta, phi, k, radius=None, origin=None):
         if radius is None:
             radius = 1e6 * 2 * np.pi / k
 
-        return self.E_field(radius, radius, theta, phi, far=True, spherical=True)[1:]
+        return self.E_field(radius, theta, phi, k, far=True, spherical=True)[1:]
 
     def angular_spectrum(self, theta, phi, k):
         return self.E_angular(theta, phi, k)

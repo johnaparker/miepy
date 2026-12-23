@@ -122,7 +122,12 @@ def visualize(cluster, animation=False, transparent=False, scale=None, origin="a
         scale        (str) if set, display a scale bar
         origin       origin of camera view ('auto' for centroid, 'cluster' for cluster origin, or np.array)
     """
-    import vpython
+    try:
+        import vpython
+    except ImportError as err:
+        raise ImportError(
+            "3D visualization requires VPython, which can be installed with: pip install 'miepy[visual]'"
+        ) from err
 
     vec = vpython.vec
     # scene = vpython.canvas(width=750, height=600, background=vec(1,1,1))

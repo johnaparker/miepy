@@ -6,7 +6,6 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -52,7 +51,7 @@ flux = np.zeros_like(wavelengths)
 flux2 = np.zeros_like(wavelengths)
 
 plt.figure()
-for wav_idx, wav in enumerate(tqdm(wavelengths)):
+for wav_idx, wav in enumerate(wavelengths):
     spheres = miepy.spheres([[separation / 2, 0, 0], [-separation / 2, 0, 0]], radius, Au)
     sol = miepy.gmt(spheres, source, wav, 2, interactions=True)
 

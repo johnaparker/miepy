@@ -6,6 +6,7 @@ from scipy.integrate import simpson
 
 from miepy.constants import Z0
 from miepy.cpp.decomposition import trapz_2d
+from miepy.special_functions import spherical_hn
 
 
 def simps_2d(xd, yd, fd):
@@ -15,9 +16,9 @@ def simps_2d(xd, yd, fd):
 
     xData = np.zeros(len(xd))
     for i, _x in enumerate(xd):
-        xData[i] = simpson(fd[i, :], yd)
+        xData[i] = simpson(fd[i, :], x=yd)
 
-    return simpson(xData, xd)
+    return simpson(xData, x=xd)
 
 
 def power_through_aperature(source, center, radius, k, sampling=75):

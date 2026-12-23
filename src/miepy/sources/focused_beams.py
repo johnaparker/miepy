@@ -321,8 +321,8 @@ class shear_beam(source):
     def H_field(self, x, y, z, k):
         rho, phi, z = miepy.coordinates.cart_to_cyl(x, y, z)
 
-        g10 = I10(k, sel.theta_max, self.focal_length, self.width)(rho, z)
-        grad = Irad(k, sel.theta_max, self.focal_length, self.width)(rho, z)
+        g10 = I10(k, self.theta_max, self.focal_length, self.width)(rho, z)
+        grad = Irad(k, self.theta_max, self.focal_length, self.width)(rho, z)
 
         factor = 1j * k * self.focal_length / 2 * np.exp(-1j * k * self.focal_length)
 

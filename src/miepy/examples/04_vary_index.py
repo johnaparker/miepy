@@ -2,7 +2,6 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -18,7 +17,7 @@ wavelengths = np.linspace(400e-9, 1000e-9, N_wav)
 radius = 165e-9  # 165 nm radius
 lmax = 10  # Use up to 10 multipoles
 
-for i, index in enumerate(tqdm(indices)):
+for i, index in enumerate(indices):
     dielectric = miepy.constant_material(index**2)
     sphere = miepy.single_mie_sphere(radius, dielectric, wavelengths, lmax)
 

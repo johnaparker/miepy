@@ -27,14 +27,15 @@ class ellipsoid(particle):
     position = {self.position} m
     orientation = {self.orientation}
     rx = {self.rx:.2e} m
-    ry = {self.rx:.2e} m
-    rz = {self.rx:.2e} m
+    ry = {self.ry:.2e} m
+    rz = {self.rz:.2e} m
     material = {self.material}"""
 
     def is_inside(self, pos):
         pass
 
     def compute_tmatrix(self, lmax, wavelength, eps_m, **kwargs):
+        self._require_non_magnetic(wavelength, **kwargs)
         calc_lmax = max(lmax + 2, self.tmatrix_lmax)
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_ellipsoid(
@@ -65,6 +66,7 @@ class ellipsoid(particle):
             self.ry,
             self.rz,
             self.extended_precision,
+            self.tmatrix_lmax,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

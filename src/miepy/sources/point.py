@@ -56,14 +56,14 @@ class point_dipole(source):
         if radius is None:
             radius = 1e6 * 2 * np.pi / k
 
-        return self.E_field(radius, radius, theta, phi, far=True, spherical=False)[1:]
+        return self.E_field(radius, theta, phi, k, far=True, spherical=True)[1:]
 
     # TODO: implement origin
     def H_angular(self, theta, phi, k, radius=None, origin=None):
         if radius is None:
             radius = 1e6 * 2 * np.pi / k
 
-        return self.H_field(radius, radius, theta, phi, far=True, spherical=False)[1:]
+        return self.H_field(radius, theta, phi, k, far=True, spherical=True)[1:]
 
     def structure(self, position, k, lmax):
         position = np.asarray(position)

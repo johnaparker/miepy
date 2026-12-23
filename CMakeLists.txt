@@ -114,12 +114,11 @@ add_subdirectory(cpp)
 set(MATERIALS_ZIP ${CMAKE_CURRENT_SOURCE_DIR}/src/miepy/materials/database.zip)
 set(MATERIALS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/miepy/materials/database)
 
-# Check if database directory exists, if not unzip it
+# Check if database directory exists, if not unzip it (with CMake itself, since unzip is often missing on Windows)
 if(NOT EXISTS ${MATERIALS_DIR})
-    find_program(UNZIP_EXECUTABLE NAMES unzip REQUIRED)
     execute_process(
-        COMMAND ${UNZIP_EXECUTABLE} -q ${MATERIALS_ZIP} -d ${CMAKE_CURRENT_SOURCE_DIR}/src/miepy/materials
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        COMMAND ${CMAKE_COMMAND} -E tar xf ${MATERIALS_ZIP}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/src/miepy/materials
         RESULT_VARIABLE UNZIP_RESULT
     )
     if(NOT UNZIP_RESULT EQUAL 0)

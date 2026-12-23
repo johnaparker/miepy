@@ -90,7 +90,7 @@ For multi-particle systems with `interactions=True`:
    - Solves: `p_inc = (I + T_agg)^(-1) * p_src` using BiCGSTAB iterative solver
    - T-matrix assembly happens in C++ for performance
 
-3. **Solver methods**: `solver.bicgstab` (iterative, default) and `solver.exact` (LU direct solver via Eigen `partialPivLu`). Selected via `method` parameter in `solve_linear_system()`.
+3. **Solver methods**: `solver.bicgstab` (iterative, default) and `solver.exact` (LU direct solver via Eigen `partialPivLu`). Selected via `method` parameter in `solve_linear_system()`. If BiCGSTAB does not reach a relative residual of 1e-5, a `RuntimeWarning` is issued and the exact solver is used.
 
 4. **Block-diagonal preconditioner**: Optional `M_inv_blocks` argument. `build_block_preconditioner_sphere()` uses Mie coefficients (diagonal inverse); `build_block_preconditioner_particle()` inverts per-particle `(I + T_i)` blocks. Both in `src/miepy/interactions.py`.
 
@@ -148,6 +148,12 @@ Performance-critical operations in cpp/src/, exposed via pybind11 as `miepy.cpp`
 - **Batched force/torque**: `force_all()` and `torque_all()` compute all N particles in a single C++ call with OpenMP parallelization.
 - **Special function evaluations**: Spherical Bessel/Hankel, associated Legendre, Wigner 3j.
 - **BLAS**: Linked via Accelerate on macOS. On Linux, BLAS dispatch overhead hurts the iterative solver, so Eigen's internal kernels are used instead. Configured in `cpp/CMakeLists.txt`.
+
+### Quaternions and Rotations
+
+- `miepy.quaternion` (src/miepy/quaternion.py) is an in-house, NumPy-only module that follows numpy-quaternion's conventions. Do not reintroduce `numpy-quaternion` or `spherical` as runtime dependencies: they pull in numba and block new Python versions. `numpy-quaternion` is in the `test` dependency group only, to check that its objects are still accepted.
+- Wigner D-matrices are computed in `src/miepy/vsh/vsh_rotation.py`.
+- Runtime dependencies are deliberately limited to numpy, scipy, matplotlib and pyyaml. VPython is the optional `visual` extra.
 
 ### GPU Backend (Optional)
 

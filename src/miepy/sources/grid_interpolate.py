@@ -52,6 +52,11 @@ class grid_interpolate_source(source):
             data = data.reshape([len(self.grid[0]), len(self.grid[1]), -1])
 
             def f_interp(pts):
+                for axis, name in enumerate("xy"):
+                    low, high = self.grid[axis][0], self.grid[axis][-1]
+                    if not np.all((pts[:, axis] >= low) & (pts[:, axis] <= high)):
+                        raise ValueError(f"particle {name} positions must be within the grid: [{low}, {high}]")
+
                 vals = grid_interpolate(grid=self.grid[:2], data=data, pts=pts)
                 return vals.reshape([-1, 2, rmax])
 

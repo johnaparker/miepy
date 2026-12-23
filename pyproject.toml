@@ -1,6 +1,6 @@
 [project]
 name = "miepy"
-version = "1.1.0"
+version = "1.2.0"
 description = "Solve Maxwell's equations for a cluster of particles using the generalized multiparticle Mie theory (GMMT)"
 readme = "README.md"
 authors = [
@@ -10,20 +10,19 @@ license = { text = "GPLv3" }
 keywords = ["electrodynamics", "mie", "scattering"]
 requires-python = ">=3.11"
 dependencies = [
-    "matplotlib>=3.10.7",
-    "numpy>=2.3.3",
-    "numpy-quaternion>=2024.0.12",
-    "pandas>=2.3.3",
-    "pyyaml>=6.0.3",
-    "scipy>=1.16.2",
-    "spherical>=1.0.18",
-    "sympy>=1.14.0",
-    "tqdm>=4.67.1",
-    "vpython>=7.6.5",
+    "matplotlib>=3.9",
+    "numpy>=2.0",
+    "pyyaml>=6.0.1",
+    "scipy>=1.14",
 ]
 classifiers = [
     "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
-    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: C++",
     "Operating System :: Unix",
     "Operating System :: POSIX",
@@ -37,7 +36,11 @@ classifiers = [
 [project.optional-dependencies]
 gpu = [
     "jax[cuda12]>=0.9.0.1",
-    "jaxopt>=0.8.5",
+]
+visual = [
+    "vpython>=7.6.5",
+    # vpython 7.6.5 imports pkg_resources without declaring it; setuptools 82 removed it
+    "setuptools>=78.1.1,<82",
 ]
 
 [project.scripts]
@@ -52,8 +55,13 @@ cmake.build-type = "Release"
 cmake.source-dir = "."
 
 [dependency-groups]
-dev = [
+test = [
     "pytest>=8.4.2",
+    # only to test that its quaternions are accepted; has no wheels for Python 3.15
+    "numpy-quaternion>=2024.0.13; python_version < '3.15'",
+]
+dev = [
+    {include-group = "test"},
     "ruff>=0.14.0",
 ]
 

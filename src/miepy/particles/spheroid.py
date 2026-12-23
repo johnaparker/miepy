@@ -34,6 +34,7 @@ class spheroid(particle):
         pass
 
     def compute_tmatrix(self, lmax, wavelength, eps_m, **kwargs):
+        self._require_non_magnetic(wavelength, **kwargs)
         calc_lmax = max(lmax + 2, self.tmatrix_lmax)
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_spheroid(
@@ -62,6 +63,7 @@ class spheroid(particle):
             self.axis_xy,
             self.axis_z,
             self.extended_precision,
+            self.tmatrix_lmax,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

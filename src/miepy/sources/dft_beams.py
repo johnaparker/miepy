@@ -76,8 +76,10 @@ class dft_beam(beam):
         self.sampling = sampling
         self.Ex_func = None
         self.Ey_func = None
+        self.k_spectrum = None
 
     def compute_spectrum(self, k):
+        self.k_spectrum = k
         theta = np.linspace(0, self.theta_max, self.sampling)
         phi = np.linspace(0, 2 * np.pi, self.sampling)
         THETA, PHI = np.meshgrid(theta, phi, indexing="ij")
@@ -107,12 +109,12 @@ class dft_beam(beam):
 
     def __repr__(self):
         return (
-            f"dft_beam(width={self.width}, polarization={self.polarization}, power={self.power}, "
+            f"dft_beam(xmax={self.xmax}, sampling={self.sampling}, power={self.power}, "
             f"center={self.center}, theta={self.theta}, phi={self.phi})"
         )
 
     def angular_spectrum(self, theta, phi, k):
-        if self.Ex_func is None:
+        if self.k_spectrum != k:
             self.compute_spectrum(k)
 
         theta = np.minimum(theta, np.pi - theta)  # functions are valid for theta < pi/2

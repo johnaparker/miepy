@@ -2,7 +2,6 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -17,7 +16,7 @@ C, A, E = (np.zeros_like(wavelengths) for _ in range(3))
 ### cluster cross-sections
 Cp, Ap, Ep = (np.zeros_like(wavelengths) for _ in range(3))
 
-for i, wavelength in enumerate(tqdm(wavelengths)):
+for i, wavelength in enumerate(wavelengths):
     dimer = miepy.sphere_cluster(
         position=[[-100 * nm, 0, 0], [100 * nm, 0, 0]],
         radius=75 * nm,

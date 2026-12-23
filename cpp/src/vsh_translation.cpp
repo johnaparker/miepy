@@ -2,6 +2,7 @@
 #include "vsh_translation.hpp"
 #include "special.hpp"
 #include "indices.hpp"
+#include "validate.hpp"
 #include <cmath>
 #include <algorithm>
 #include <iostream>
@@ -245,6 +246,8 @@ py::array_t<complex<double>> vsh_translation_lambda_py(
     auto fn = vsh_translation_lambda(m, n, u, v, mode);
 
     auto buf_rad = rad.unchecked<1>(), buf_theta = theta.unchecked<1>(), buf_phi = phi.unchecked<1>();
+    require(buf_rad.shape(0) == buf_theta.shape(0) && buf_phi.shape(0) == buf_theta.shape(0),
+            "vsh_translation: rad, theta, and phi must have the same size");
     int size = buf_theta.shape(0);
 
     py::array_t<complex<double>> result({2, size});
@@ -261,7 +264,9 @@ py::array_t<complex<double>> vsh_translation_lambda_py(
 
 std::function<std::array<complex<double>, 2> (double, double, double, double)> vsh_translation_lambda(
         int m, int n, int u, int v, vsh_mode mode) {
-    
+    require_vsh_mode(n, m);
+    require_vsh_mode(v, u);
+
     m *= -1;
     auto zn = get_zn(mode);
 
@@ -317,6 +322,10 @@ std::function<std::array<complex<double>, 2> (double, double, double, double)> v
 AB_type vsh_translation_eigen(
         int m, int n, int u, int v, const Ref<const Array>& rad, const Ref<const Array>& theta,
         const Ref<const Array>& phi, double k, vsh_mode mode) {
+    require_vsh_mode(n, m);
+    require_vsh_mode(v, u);
+    require(theta.size() == rad.size() && phi.size() == rad.size(),
+            "vsh_translation: rad, theta, and phi must have the same size");
 
     size_t size = rad.size();
     AB_type result = AB_type::Zero(2, size);
@@ -325,7 +334,7 @@ AB_type vsh_translation_eigen(
     auto zn = get_zn(mode);
 
     double factor = 0.5*pow(-1, m)*sqrt((2*v+1)*(2*n+1)*factorial(v-u)*factorial(n-m)
-            /v*(v+1)*n*(n+1)*factorial(v+u)*factorial(n+m));
+            /(v*(v+1)*n*(n+1)*factorial(v+u)*factorial(n+m)));
 
     ComplexArray exp_phi = exp(1i*double(u+m)*phi);
     Array cos_theta = cos(theta);
@@ -368,6 +377,10 @@ py::array_t<complex<double>> vsh_translation_numpy(
         py::array_t<double> phi, double k, vsh_mode mode) {
 
     auto buf_rad = rad.unchecked<1>(), buf_theta = theta.unchecked<1>(), buf_phi = phi.unchecked<1>();
+    require_vsh_mode(n, m);
+    require_vsh_mode(v, u);
+    require(buf_rad.shape(0) == buf_theta.shape(0) && buf_phi.shape(0) == buf_theta.shape(0),
+            "vsh_translation: rad, theta, and phi must have the same size");
     py::array_t<complex<double>> result({2, int(buf_theta.shape(0))});
     auto buf = result.mutable_unchecked<2>();
 
@@ -428,7 +441,9 @@ py::array_t<complex<double>> vsh_translation_numpy(
 std::array<complex<double>, 2> vsh_translation(
         int m, int n, int u, int v, double rad, double theta,
         double phi, double k, vsh_mode mode) {
-    
+    require_vsh_mode(n, m);
+    require_vsh_mode(v, u);
+
     m *= -1;
     auto zn = get_zn(mode);
 

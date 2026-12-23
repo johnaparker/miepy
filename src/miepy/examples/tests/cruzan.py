@@ -2,7 +2,6 @@ from functools import lru_cache
 
 import numpy as np
 from scipy import special
-from sympy.physics.wigner import gaunt
 
 import miepy
 

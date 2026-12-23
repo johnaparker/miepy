@@ -415,6 +415,12 @@ class TestMieCoefficients:
         np.testing.assert_allclose(complex(jax_c), complex(np_c), rtol=1e-10)
         np.testing.assert_allclose(complex(jax_d), complex(np_d), rtol=1e-10)
 
+    def test_magnetic_sphere(self):
+        radius, eps, _, eps_b, _, k = self._make_params()
+        args = (radius, 2, eps, 2.0, eps_b, 1.5, k)
+        np.testing.assert_allclose(np.array(jax_mie.mie_sphere_scattering_coefficients(*args)), np_mie_scat(*args))
+        np.testing.assert_allclose(np.array(jax_mie.mie_sphere_interior_coefficients(*args)), np_mie_int(*args))
+
     def test_conducting_sphere(self):
         radius, eps, mu, eps_b, mu_b, k = self._make_params()
         for n in [1, 2, 3]:

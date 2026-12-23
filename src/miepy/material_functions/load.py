@@ -25,6 +25,9 @@ def load_material(name, author):
     filepath = get_filepath(name, author)
     with open(filepath) as f:
         docs = yaml.load(f, Loader=yaml.SafeLoader)
+        data_type = docs["DATA"][0]["type"]
+        if data_type != "tabulated nk":
+            raise ValueError(f"material data '{name}/{author}' is of type '{data_type}'; only 'tabulated nk' is supported")
         str_data = docs["DATA"][0]["data"]
         list_data = str_data.splitlines()
         for i, item in enumerate(list_data):
@@ -50,10 +53,19 @@ def get_authors(material_name):
     return authors
 
 
-def wavelength_filter(df, min_wav, max_wav):
-    """Return a material dataframe for wavelengths between min and max."""
-    mask = (df["wavelength"] > min_wav) & (df["wavelength"] < max_wav)
-    return df[mask]
+def _load_materials_by_author(material_name):
+    """Yield (author, material) for every author whose data for a given material can be loaded."""
+    for author in sorted(get_authors(material_name)):
+        try:
+            yield author, load_material(material_name, author)
+        except ValueError:
+            continue
+
+
+def wavelength_filter(material, min_wav, max_wav):
+    """Return the (wavelength, eps) data of a material for wavelengths between min and max."""
+    mask = (material.wavelength > min_wav) & (material.wavelength < max_wav)
+    return material.wavelength[mask], material.eps_data[mask]
 
 
 def plot_material_by_author(material_name, wavelength_min=0, wavelength_max=np.inf):
@@ -66,17 +78,15 @@ def plot_material_by_author(material_name, wavelength_min=0, wavelength_max=np.i
     markers = itertools.cycle(("o", "v", "^", "<", ">", "s", "8", "p", "x"))
     markers = itertools.cycle(MarkerStyle.filled_markers)
     colors = itertools.cycle([f"C{i}" for i in range(9)])
-    authors = get_authors(material_name)
 
-    for author in authors:
-        mat = load_material(material_name, author)
-        data = wavelength_filter(mat.data, wavelength_min, wavelength_max)
+    for author, mat in _load_materials_by_author(material_name):
+        wavelength, eps = wavelength_filter(mat, wavelength_min, wavelength_max)
 
         color = next(colors)
         marker = next(markers)
 
-        ax1.plot(data["wavelength"] * 1e9, data["eps"].real, label=author, color=color, linewidth=1, marker=marker)
-        ax2.plot(data["wavelength"] * 1e9, data["eps"].imag, label=author, color=color, linewidth=1, marker=marker)
+        ax1.plot(wavelength * 1e9, eps.real, label=author, color=color, linewidth=1, marker=marker)
+        ax2.plot(wavelength * 1e9, eps.imag, label=author, color=color, linewidth=1, marker=marker)
 
     for ax in (ax1, ax2):
         ax.set(xlabel="wavelength (nm)", ylabel="permitivitty")
@@ -90,16 +100,13 @@ def plot_material_by_author(material_name, wavelength_min=0, wavelength_max=np.i
 
 def material_info_by_author(material_name, wavelength_min=0, wavelength_max=np.inf):
     """Print info on all authors of material between a given wavelength range."""
-    authors = get_authors(material_name)
-
     print(f"Information of {material_name} by author between {wavelength_min * 1e9} nm and {wavelength_max * 1e9} nm:")
-    for author in authors:
-        mat = load_material(material_name, author)
-        data = wavelength_filter(mat.data, wavelength_min, wavelength_max)
-        if not data.empty:
-            print(f"\t{author}:  {len(data)} datapoints")
+    for author, mat in _load_materials_by_author(material_name):
+        wavelength, _ = wavelength_filter(mat, wavelength_min, wavelength_max)
+        if len(wavelength) > 0:
+            print(f"\t{author}:  {len(wavelength)} datapoints")
 
-            filepath = get_filepath(name, author)
+            filepath = get_filepath(material_name, author)
             with open(filepath) as f:
                 docs = yaml.load(f, Loader=yaml.SafeLoader)
                 reference = docs["REFERENCES"]

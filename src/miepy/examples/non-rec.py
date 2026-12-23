@@ -3,7 +3,6 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
-from tqdm import tqdm
 
 import miepy
 
@@ -43,7 +42,7 @@ for name, source in sources.items():
         interactions=True,
     )
 
-    for separation in tqdm(separations):
+    for separation in separations:
         sol1.update_position(np.array([[separation / 2, 0, 0], [-separation / 2, 0, 0]]))
         F, T = sol1.force()
         force1.append(F[0])

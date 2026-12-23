@@ -34,16 +34,25 @@ pip install miepy
 
 If using `uv`:
 ```
-uv venv --python 3.13
+uv venv --python 3.15
 uv pip install miepy
 source .venv/bin/activate
+```
+
+Pre-built wheels are available for Python 3.11 through 3.15 on Linux (x86_64), macOS 15+ and Windows.
+
+### 3D visualization (optional)
+
+`miepy.visualize` uses the VPython library, which is not installed by default:
+```shell
+pip install "miepy[visual]"
 ```
 
 ### GPU Backend (optional)
 
 To use the GPU-accelerated solver backend:
 ```shell
-pip install miepy[gpu]
+pip install "miepy[gpu]"
 ```
 
 Then activate the GPU backend:
