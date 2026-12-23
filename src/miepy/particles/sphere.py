@@ -26,7 +26,14 @@ class sphere(particle):
 
     def compute_tmatrix(self, lmax, wavelength, eps_m, **kwargs):
         self.tmatrix = miepy.tmatrix.tmatrix_sphere(
-            self.radius, wavelength, self.material.eps(wavelength), eps_m, lmax, conducting=self.conducting
+            self.radius,
+            wavelength,
+            self.material.eps(wavelength),
+            eps_m,
+            lmax,
+            conducting=self.conducting,
+            mu=self.material.mu(wavelength),
+            mu_m=kwargs.get("mu_m", 1),
         )
         self.tmatrix_fixed = self.tmatrix
 

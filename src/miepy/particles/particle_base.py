@@ -62,9 +62,17 @@ class particle:
             lmax         maximum number of multipoles
             wavelength   incident wavelength
             eps_m        permitvittiy of the medium
-            kwargs       additional kwargs to pass
+            kwargs       additional kwargs to pass (mu_m: permeability of the medium)
         """
         pass
+
+    def _require_non_magnetic(self, wavelength, mu_m=1, **kwargs):
+        """Raise an error if the particle or medium is magnetic, for T-matrix solvers that do not support it."""
+        if self.material.mu(wavelength) != 1 or mu_m != 1:
+            raise NotImplementedError(
+                f"the T-matrix of a {type(self).__name__} is only implemented for a permeability of 1, "
+                "for both the particle and the medium"
+            )
 
     def _rotate_fixed_tmatrix(self):
         if self.tmatrix_fixed is not None:

@@ -40,6 +40,9 @@ class core_shell(particle):
             self.shell_material.eps(wavelength),
             eps_m,
             lmax,
+            mu_core=self.core_material.mu(wavelength),
+            mu_shell=self.shell_material.mu(wavelength),
+            mu_m=kwargs.get("mu_m", 1),
         )
         self.tmatrix_fixed = self.tmatrix
 
