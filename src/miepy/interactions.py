@@ -176,7 +176,7 @@ def sphere_aggregate_tmatrix_periodic(positions, mie, k, symmetry, k_hat):
             rad, theta, phi = miepy.coordinates.cart_to_sph(dr[:, 0], dr[:, 1], dr[:, 2])
             for r, n, m in miepy.mode_indices(lmax):
                 for s, v, u in miepy.mode_indices(lmax):
-                    phase_factor = np.exp(-1j * k * (k_hat[0] * xpos + k_hat[1] * ypos + k_hat[2] * zpos))
+                    phase_factor = np.exp(1j * k * (k_hat[0] * xpos + k_hat[1] * ypos + k_hat[2] * zpos))
                     A_transfer, B_transfer = vsh_translation(m, n, u, v, rad, theta, phi, k, miepy.vsh_mode.outgoing)
                     for a in range(2):
                         for b in range(2):

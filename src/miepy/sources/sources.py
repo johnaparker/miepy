@@ -159,6 +159,11 @@ class propagating_source(source):
     def __init__(self, amplitude=1, phase=0, origin=None, theta=0, phi=0, standing=False):
         source.__init__(self, amplitude=amplitude, phase=phase, origin=origin)
 
+        if standing:
+            raise NotImplementedError(
+                "standing waves are not implemented; add two counter-propagating sources together instead"
+            )
+
         self.theta = theta
         self.phi = phi
         self.orientation = miepy.quaternion.from_spherical_coords(self.theta, self.phi)

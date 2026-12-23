@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include <pybind11/pybind11.h>
+#include <gsl/gsl_errno.h>
 
 namespace py = pybind11;
 
@@ -75,6 +76,9 @@ PYBIND11_MODULE(cpp, m) {
         .. autosummary::
            :toctree: _generate
     )pbdoc";
+
+    // GSL's default error handler aborts the Python process
+    gsl_set_error_handler_off();
 
     // special submodule
     py::module special_m = m.def_submodule("special", "special functions module");

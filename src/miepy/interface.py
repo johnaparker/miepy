@@ -26,9 +26,21 @@ class interface:
         pass
 
     def transmission_angle(self, theta, wavelength, medium):
+        """Polar angle of the transmitted wave (complex for total internal reflection or absorbing materials).
+
+        The medium is on the side of the interface that the incident wave arrives from, for waves traveling along
+        either +z (theta < pi/2) or -z (theta > pi/2).
+        """
         m = self.get_relative_index(wavelength, medium)
-        theta_t = np.arcsin(np.sin(theta) / m)
-        return theta_t
+        sin_t = np.sin(theta) / m
+        theta_t = np.arcsin(sin_t)
+
+        # total internal reflection: choose the evanescent wave that decays away from the interface
+        growing = (sin_t.imag == 0) & (np.abs(sin_t) > 1) & (np.cos(theta_t).imag < 0)
+        theta_t = np.where(growing, np.pi - theta_t, theta_t)
+
+        # the transmitted wave travels in the same z-direction as the incident wave
+        return np.where(np.cos(theta) < 0, np.pi - theta_t, theta_t)[()]
 
     def transmission_coefficients(self, theta, wavelength, medium):
         m = self.get_relative_index(wavelength, medium)

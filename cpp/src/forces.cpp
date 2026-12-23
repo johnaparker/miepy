@@ -2,10 +2,13 @@
 #include <complex>
 #include <gsl/gsl_const_mksa.h>
 #include "indices.hpp"
+#include "validate.hpp"
 #include <cmath>
 
 vec3 force(const Ref<const ComplexVector>& p_scat, const Ref<const ComplexVector>& p_inc,
         double k, double eps_b, double mu_b) {
+    require_mode_size(p_scat.size(), "force: p_scat must have size 2*lmax*(lmax + 2)");
+    require(p_inc.size() == p_scat.size(), "force: p_scat and p_inc must have the same shape");
 
     (void) mu_b;    //TODO: mu_b not being used
 
@@ -87,6 +90,8 @@ vec3 force(const Ref<const ComplexVector>& p_scat, const Ref<const ComplexVector
 
 vec3 torque(const Ref<const ComplexVector>& p_scat, const Ref<const ComplexVector>& p_inc,
         double k, double eps_b, double mu_b) {
+    require_mode_size(p_scat.size(), "torque: p_scat must have size 2*lmax*(lmax + 2)");
+    require(p_inc.size() == p_scat.size(), "torque: p_scat and p_inc must have the same shape");
 
     (void) mu_b;    //TODO: mu_b not being used
     static double eps_0 = GSL_CONST_MKSA_VACUUM_PERMITTIVITY;
@@ -138,6 +143,10 @@ vec3 torque(const Ref<const ComplexVector>& p_scat, const Ref<const ComplexVecto
 
 Matrix force_all(const Ref<const ComplexMatrix>& p_scat_all, const Ref<const ComplexMatrix>& p_inc_all,
         double k, double eps_b, double mu_b) {
+    require_mode_size(p_scat_all.cols(),
+            "force_all: the rows of p_scat_all must have size 2*lmax*(lmax + 2)");
+    require(p_inc_all.rows() == p_scat_all.rows() && p_inc_all.cols() == p_scat_all.cols(),
+            "force_all: p_scat_all and p_inc_all must have the same shape");
 
     int N = p_scat_all.rows();
     Matrix F(N, 3);
@@ -155,6 +164,10 @@ Matrix force_all(const Ref<const ComplexMatrix>& p_scat_all, const Ref<const Com
 
 Matrix torque_all(const Ref<const ComplexMatrix>& p_scat_all, const Ref<const ComplexMatrix>& p_inc_all,
         double k, double eps_b, double mu_b) {
+    require_mode_size(p_scat_all.cols(),
+            "torque_all: the rows of p_scat_all must have size 2*lmax*(lmax + 2)");
+    require(p_inc_all.rows() == p_scat_all.rows() && p_inc_all.cols() == p_scat_all.cols(),
+            "torque_all: p_scat_all and p_inc_all must have the same shape");
 
     int N = p_scat_all.rows();
     Matrix T(N, 3);

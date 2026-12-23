@@ -63,10 +63,22 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install system dependencies (macOS)
-        if: runner.os == 'macOS'
+      - name: Install system dependencies (macOS ARM)
+        if: matrix.os == 'macos-15'
         run: |
           brew install gcc cmake unzip libomp
+
+      # Homebrew no longer builds packages for Intel, so most formulae are compiled from source, which takes
+      # hours for the latest gcc. gcc@15 still has a prebuilt Intel package, and the image already has cmake.
+      # libomp is not needed: GCC uses its own OpenMP library.
+      - name: Install system dependencies (macOS Intel)
+        if: matrix.os == 'macos-15-intel'
+        timeout-minutes: 20
+        env:
+          HOMEBREW_NO_INSTALL_UPGRADE: 1
+        run: |
+          brew install --force-bottle gcc@15
+          cmake --version
 
       - name: Set up compiler paths (macOS ARM)
         if: matrix.os == 'macos-15'
@@ -83,13 +95,11 @@ jobs:
       - name: Set up compiler paths (macOS Intel)
         if: matrix.os == 'macos-15-intel'
         run: |
-          LIBOMP_PREFIX=$(brew --prefix libomp)
-          GCC_PREFIX=$(brew --prefix gcc)
+          GCC_PREFIX=$(brew --prefix gcc@15)
           GCC_VERSION=$(ls ${GCC_PREFIX}/bin/gcc-* | grep -oE '[0-9]+$' | head -n1)
 
           echo "CC=${GCC_PREFIX}/bin/gcc-${GCC_VERSION}" >> $GITHUB_ENV
           echo "CXX=${GCC_PREFIX}/bin/g++-${GCC_VERSION}" >> $GITHUB_ENV
-          echo "LIBOMP_PREFIX=${LIBOMP_PREFIX}" >> $GITHUB_ENV
           echo "VCPKG_TRIPLET=x64-osx" >> $GITHUB_ENV
 
       - name: Set up MSYS2 (Windows)
@@ -140,6 +150,9 @@ jobs:
           # Test the wheels
           CIBW_TEST_GROUPS: test
           CIBW_TEST_COMMAND: pytest {project}/tests
+          CIBW_TEST_COMMAND_LINUX: >
+            python -c "import miepy; assert miepy.has_extended_precision(), 'built without libquadmath'" &&
+            pytest {project}/tests
 
       - name: Upload wheels
         uses: actions/upload-artifact@v7

@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include "interactions.hpp"
 #include "indices.hpp"
+#include "validate.hpp"
 #include "vsh_translation.hpp"
 #include <Eigen/IterativeLinearSolvers>
 #include <Eigen/LU>
@@ -95,9 +96,25 @@ namespace internal {
 }
 }
 
+static void require_linear_system(const Ref<const ComplexMatrix> &A,
+                                  const Ref<const ComplexVector> &b) {
+  require(A.rows() == A.cols(), "bicgstab: A must be a square matrix");
+  require(b.size() == A.rows(), "bicgstab: the size of b must match A");
+}
+
+static void require_block_preconditioner(const Ref<const ComplexMatrix> &M_inv_blocks,
+                                         int block_size, int size) {
+  require(block_size >= 1 && size % block_size == 0,
+          "block_size must be positive and divide the size of the linear system");
+  require(M_inv_blocks.rows() == size && M_inv_blocks.cols() == block_size,
+          "M_inv_blocks must have shape [size, block_size]");
+}
+
 ComplexVector bicgstab(const Ref<const ComplexMatrix> &A,
                        const Ref<const ComplexVector> &b, int maxiter,
                        double tolerance) {
+
+  require_linear_system(A, b);
 
   int size = b.size();
 
@@ -152,6 +169,8 @@ ComplexVector bicgstab(const Ref<const ComplexMatrix> &A,
 bicgstab_result bicgstab_profiled(const Ref<const ComplexMatrix> &A,
                        const Ref<const ComplexVector> &b, int maxiter,
                        double tolerance) {
+
+  require_linear_system(A, b);
 
   int size = b.size();
 
@@ -231,6 +250,9 @@ bicgstab_result bicgstab_preconditioned_profiled(
     const Ref<const ComplexMatrix> &A, const Ref<const ComplexVector> &b,
     const Ref<const ComplexMatrix> &M_inv_blocks, int block_size, int maxiter,
     double tolerance) {
+
+  require_linear_system(A, b);
+  require_block_preconditioner(M_inv_blocks, block_size, b.size());
 
   int size = b.size();
 
@@ -317,59 +339,96 @@ struct BlockDiagonalPreconditioner {
   }
 };
 
-ComplexVector solve_linear_system_preconditioned(
+static double relative_residual(const ParallelDenseMatrix &A,
+                                const Ref<const ComplexVector> &x,
+                                const Ref<const ComplexVector> &b) {
+  ComplexVector Ax = ComplexVector::Zero(b.size());
+  Ax += A * x;
+
+  double b_norm = b.norm();
+  double r_norm = (b - Ax).norm();
+  return (b_norm == 0) ? r_norm : r_norm / b_norm;
+}
+
+// Solve (I + agg_tmatrix)*x = p_src
+// The iterative solver can stagnate or diverge, and the residual that it tracks
+// internally can drift from the true residual. Its solution is only accepted if
+// the true residual is below the tolerance; otherwise, solve directly.
+template <typename Preconditioner, typename Setup>
+static linear_solve_result solve_impl(const Ref<const ComplexMatrix> &agg_tmatrix,
+                                      const Ref<const ComplexVector> &p_src,
+                                      solver method, Setup setup_preconditioner) {
+
+  const double tolerance = 1e-5;
+  const int max_restarts = 3;
+
+  require(agg_tmatrix.rows() == agg_tmatrix.cols(),
+          "solve_linear_system: agg_tmatrix must be a square matrix");
+  require(p_src.size() == agg_tmatrix.rows(),
+          "solve_linear_system: the size of p_src must match agg_tmatrix");
+
+  ComplexMatrix interaction_matrix = agg_tmatrix;
+  for (int i = 0; i < interaction_matrix.cols(); i++)
+    interaction_matrix(i, i) += 1;
+
+  ParallelDenseMatrix par_mat(interaction_matrix);
+
+  if (method != solver::exact) {
+    Eigen::BiCGSTAB<ParallelDenseMatrix, Preconditioner> iterative;
+    setup_preconditioner(iterative.preconditioner());
+    iterative.setTolerance(tolerance);
+    iterative.setMaxIterations(1000);
+    iterative.compute(par_mat);
+
+    ComplexVector x = iterative.solve(p_src);
+    double residual = relative_residual(par_mat, x, p_src);
+
+    // converged according to the internal residual, but not to the true one
+    for (int i = 0; i < max_restarts && residual > tolerance &&
+                    iterative.info() == Eigen::Success; i++) {
+      ComplexVector guess = x;
+      x = iterative.solveWithGuess(p_src, guess);
+      residual = relative_residual(par_mat, x, p_src);
+    }
+
+    if (residual <= tolerance)
+      return {x, residual, false};
+  }
+
+  ComplexVector x = interaction_matrix.partialPivLu().solve(p_src);
+  return {x, relative_residual(par_mat, x, p_src), method != solver::exact};
+}
+
+linear_solve_result solve_linear_system_preconditioned(
     const Ref<const ComplexMatrix> &agg_tmatrix,
     const Ref<const ComplexVector> &p_src,
     const Ref<const ComplexMatrix> &M_inv_blocks, int block_size,
     solver method) {
 
-  ComplexMatrix interaction_matrix = agg_tmatrix;
-  for (int i = 0; i < interaction_matrix.cols(); i++)
-    interaction_matrix(i, i) += 1;
+  require_block_preconditioner(M_inv_blocks, block_size, p_src.size());
 
-  switch (method) {
-  case solver::exact:
-    return interaction_matrix.partialPivLu().solve(p_src);
-  default:
-  case solver::bicgstab: {
-    ParallelDenseMatrix par_mat(interaction_matrix);
-    Eigen::BiCGSTAB<ParallelDenseMatrix, BlockDiagonalPreconditioner> solver;
-    solver.preconditioner().M_inv_blocks_ptr = &M_inv_blocks;
-    solver.preconditioner().block_size = block_size;
-    solver.setTolerance(1e-5);
-    solver.setMaxIterations(1000);
-    solver.compute(par_mat);
-    return solver.solve(p_src);
-  }
-  }
+  return solve_impl<BlockDiagonalPreconditioner>(
+      agg_tmatrix, p_src, method, [&](BlockDiagonalPreconditioner &preconditioner) {
+        preconditioner.M_inv_blocks_ptr = &M_inv_blocks;
+        preconditioner.block_size = block_size;
+      });
 }
 
-ComplexVector solve_linear_system(const Ref<const ComplexMatrix> &agg_tmatrix,
-                                  const Ref<const ComplexVector> &p_src,
-                                  solver method) {
+linear_solve_result solve_linear_system(const Ref<const ComplexMatrix> &agg_tmatrix,
+                                        const Ref<const ComplexVector> &p_src,
+                                        solver method) {
 
-  ComplexMatrix interaction_matrix = agg_tmatrix;
-  for (int i = 0; i < interaction_matrix.cols(); i++)
-    interaction_matrix(i, i) += 1;
-
-  switch (method) {
-  case solver::exact:
-    return interaction_matrix.partialPivLu().solve(p_src);
-  default:
-  case solver::bicgstab: {
-    ParallelDenseMatrix par_mat(interaction_matrix);
-    Eigen::BiCGSTAB<ParallelDenseMatrix, Eigen::IdentityPreconditioner> solver;
-    solver.setTolerance(1e-5);
-    solver.setMaxIterations(1000);
-    solver.compute(par_mat);
-    return solver.solve(p_src);
-  }
-  }
+  return solve_impl<Eigen::IdentityPreconditioner>(
+      agg_tmatrix, p_src, method, [](Eigen::IdentityPreconditioner &) {});
 }
 
 ComplexMatrix sphere_aggregate_tmatrix(const Ref<const position_t> &positions,
                                        const Ref<const ComplexMatrix> &mie,
                                        double k) {
+
+  require(mie.rows() == positions.rows(),
+          "sphere_aggregate_tmatrix: mie must have one row per particle");
+  require(mie.cols() % 2 == 0, "sphere_aggregate_tmatrix: mie must have 2*lmax columns");
 
   int lmax = mie.cols() / 2;
   int rmax = lmax_to_rmax(lmax);
@@ -416,6 +475,11 @@ ComplexMatrix sphere_aggregate_tmatrix(const Ref<const position_t> &positions,
 
 ComplexMatrix particle_aggregate_tmatrix(const Ref<const position_t> &positions,
                                          const tmatrix_t &tmatrix, double k) {
+
+  require(tmatrix.dimensions()[0] == positions.rows(),
+          "particle_aggregate_tmatrix: tmatrix must have one row per particle");
+  require_mode_size(tmatrix.dimensions()[1],
+                    "particle_aggregate_tmatrix: each T-matrix must have size 2*lmax*(lmax + 2)");
 
   int rmax = tmatrix.dimensions()[1] / 2;
   int lmax = rmax_to_lmax(rmax);
@@ -465,6 +529,10 @@ ComplexMatrix reflection_matrix_nia(const Ref<const position_t> &positions,
                                     const Ref<const ComplexMatrix> &mie,
                                     double k, complex<double> reflection,
                                     double z) {
+
+  require(mie.rows() == positions.rows(),
+          "reflection_matrix_nia: mie must have one row per particle");
+  require(mie.cols() % 2 == 0, "reflection_matrix_nia: mie must have 2*lmax columns");
 
   int lmax = mie.cols() / 2;
   int rmax = lmax_to_rmax(lmax);

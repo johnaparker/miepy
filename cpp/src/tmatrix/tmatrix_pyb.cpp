@@ -4,18 +4,20 @@
 #include <pybind11/stl.h>
 #include "tmatrix/tmatrix_ebcm.hpp"
 #include "tmatrix/tmatrix_ebcm_nonaxial.hpp"
+#include "validate.hpp"
 
 namespace py = pybind11;
+
+#if MIEPY_HAS_QUAD
+static constexpr bool has_extended_precision = true;
+#else
+static constexpr bool has_extended_precision = false;
+#endif
 
 void bind_tmatrix_submodule(py::module &m) {
     auto tmatrix_m = m.def_submodule("tmatrix", "EBCM T-matrix computation module");
 
-    tmatrix_m.attr("has_extended_precision") =
-#if MIEPY_HAS_QUAD
-        true;
-#else
-        false;
-#endif
+    tmatrix_m.attr("has_extended_precision") = has_extended_precision;
 
     tmatrix_m.def("compute_spheroid",
         [](double axis_z, double axis_xy,
@@ -23,6 +25,9 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint,
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
+
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
 
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
@@ -49,7 +54,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -117,6 +122,9 @@ void bind_tmatrix_submodule(py::module &m) {
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -142,7 +150,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -209,6 +217,9 @@ void bind_tmatrix_submodule(py::module &m) {
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting)
            -> std::pair<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>> {
+
+            require(m >= 0, "m must be non-negative");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
 
             int Nrank = lmax;
             int Nmax = (m == 0) ? Nrank : (Nrank - m + 1);
@@ -291,6 +302,9 @@ void bind_tmatrix_submodule(py::module &m) {
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -316,7 +330,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -383,6 +397,9 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint1, int Nint2,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint1 >= 1 && Nint2 >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -408,7 +425,7 @@ void bind_tmatrix_submodule(py::module &m) {
             if (tm_result.worst_rcond < 1e-10) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -464,6 +481,10 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint1, int Nint2,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(N >= 3, "a regular prism must have at least 3 sides");
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint1 >= 1 && Nint2 >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -489,7 +510,7 @@ void bind_tmatrix_submodule(py::module &m) {
             if (tm_result.worst_rcond < 1e-10) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
