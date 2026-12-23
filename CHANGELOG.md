@@ -25,6 +25,12 @@
 - Bug fix: particles in a `cluster` that differed only in `tmatrix_lmax` shared one T-matrix
 - Bug fix: `sphere_cluster` accepted a list of materials whose length did not match the number of spheres; it now raises a `ValueError`
 - Bug fix: errors raised by plane wave fields with `spherical=True`, array-valued `origin`, `cluster_coefficients` with a reduced `lmax`, `sphere_cluster.E_angular(source=True)`, `y_translation_1d`, `z_translation_1d`, `drude_lorentz`, `material_info_by_author`, `plot_material_by_author`, `integral_project_source`, the interior of conducting spheres in `single_mie_sphere`, and printing `core_shell` and `dft_beam` objects
+- Bug fix: spherical Bessel functions were inaccurate for small arguments, giving wrong multipole cross-sections for particles within a few nm of the origin, and wrong fields near the center of a particle
+- Bug fix: the default BiCGSTAB solver could return an unconverged solution without any warning. The exact solver is now used if it does not converge, and a `RuntimeWarning` is issued
+- Bug fix: `grid_interpolate_source` read out-of-bounds memory at and just past the edge of a 2D grid. Positions outside of the grid now raise an error, as for 3D grids, and non-uniform grids are supported
+- Bug fix: solving the interactions of a small system could crash Python on Windows machines with many cores
+- Bug fix: `extended_precision=True` raised an error on Linux, since the build never detected libquadmath
+- Bug fix: invalid arguments to functions in `miepy.cpp` raise a `ValueError` instead of crashing Python
 
 ## 0.5 - 2020-05-11
 - New types of particles: `sphere_cluster_particle` for reducing a collection of spheres to a single particle. `miepy.core_shell` for a core-shell particle.
