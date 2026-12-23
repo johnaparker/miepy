@@ -3,13 +3,15 @@
 A small NumPy-only implementation of the parts of the numpy-quaternion API that MiePy exposes as
 `miepy.quaternion`. Conventions match that package: components are ordered (w, x, y, z), rotations are active,
 and spherical coordinates (theta, phi) correspond to exp(phi*z/2) * exp(theta*y/2). Quaternions created with
-the numpy-quaternion package are accepted anywhere a quaternion is expected.
+the numpy-quaternion package are accepted anywhere a quaternion is expected, so that package can be installed and
+used directly for anything not covered here (powers, exponentials, interpolation, ...).
 """
 
 import numpy as np
 
 __all__ = [
     "quaternion",
+    "zero",
     "one",
     "x",
     "y",
@@ -24,7 +26,19 @@ __all__ = [
     "from_rotation_vector",
     "as_rotation_vector",
     "as_rotation_matrix",
+    "from_rotation_matrix",
+    "rotate_vectors",
 ]
+
+_UNSUPPORTED = (
+    "miepy.quaternion implements only part of the numpy-quaternion API. For the rest, install numpy-quaternion and "
+    "use it directly ('import quaternion'); MiePy accepts its quaternions."
+)
+
+
+def __getattr__(name):
+    """Explain where to find the parts of numpy-quaternion that are not implemented."""
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'. {_UNSUPPORTED}")
 
 
 class quaternion:
@@ -33,9 +47,38 @@ class quaternion:
     # make ndarray defer to the operators defined here
     __array_ufunc__ = None
 
-    def __init__(self, w, x=0.0, y=0.0, z=0.0):
-        """Create a quaternion w + x*i + y*j + z*k. Array components are broadcast to an array of quaternions."""
-        self.components = np.stack(np.broadcast_arrays(*(np.asarray(c, dtype=float) for c in (w, x, y, z))), axis=-1)
+    def __init__(self, *args):
+        """Create a quaternion w + x*i + y*j + z*k. Array components are broadcast to an array of quaternions.
+
+        As in numpy-quaternion, the arguments can be
+            (w, x, y, z)   all components
+            (x, y, z)      a pure vector quaternion (w = 0)
+            (w)            a scalar, or an existing quaternion to copy
+            ()             zero
+        """
+        if len(args) == 4:
+            components = args
+        elif len(args) == 3:
+            components = (0.0, *args)
+        elif len(args) == 1 and np.ndim(args[0]) == 0 and _is_number(args[0]):
+            components = (args[0], 0.0, 0.0, 0.0)
+        elif len(args) == 1 and not isinstance(args[0], (list, tuple)):
+            self.components = np.array(as_float_array(args[0]))
+            return
+        elif len(args) == 0:
+            components = (0.0, 0.0, 0.0, 0.0)
+        else:
+            raise TypeError(
+                "quaternion takes zero, one, three or four components, or a single quaternion "
+                "(use from_float_array to convert an array)"
+            )
+
+        self.components = np.stack(np.broadcast_arrays(*(np.asarray(c, dtype=float) for c in components)), axis=-1)
+
+    def __getattr__(self, name):
+        """Explain where to find the parts of numpy-quaternion that are not implemented."""
+        message = f"'{type(self).__name__}' object has no attribute '{name}'"
+        raise AttributeError(message if name.startswith("_") else f"{message}. {_UNSUPPORTED}")
 
     @property
     def w(self):
@@ -61,6 +104,9 @@ class quaternion:
     def vec(self):
         """Vector components (x, y, z)."""
         return self.components[..., 1:]
+
+    real = w
+    imag = vec
 
     @property
     def shape(self):
@@ -101,6 +147,17 @@ class quaternion:
     def __neg__(self):
         return from_float_array(-self.components)
 
+    def __add__(self, other):
+        return from_float_array(self.components + _as_components(other))
+
+    __radd__ = __add__
+
+    def __sub__(self, other):
+        return from_float_array(self.components - _as_components(other))
+
+    def __rsub__(self, other):
+        return from_float_array(_as_components(other) - self.components)
+
     def __mul__(self, other):
         if _is_number(other):
             return from_float_array(self.components * np.asarray(other, dtype=float)[..., np.newaxis])
@@ -124,6 +181,9 @@ class quaternion:
         if _is_number(other):
             return self * (1 / np.asarray(other, dtype=float))
         return self * as_quat_array(other).inverse()
+
+    def __rtruediv__(self, other):
+        return other * self.inverse()
 
     def __eq__(self, other):
         try:
@@ -163,6 +223,13 @@ class quaternion:
 def _is_number(value):
     """Return True for a real scalar or numeric array, as opposed to quaternions."""
     return isinstance(value, (int, float, np.number)) or (isinstance(value, np.ndarray) and value.dtype.kind in "iuf")
+
+
+def _as_components(value):
+    """Return the components of quaternions, or of real numbers as quaternions with a zero vector part."""
+    if _is_number(value):
+        return np.multiply.outer(np.asarray(value, dtype=float), [1.0, 0.0, 0.0, 0.0])
+    return as_float_array(value)
 
 
 def as_float_array(q):
@@ -276,7 +343,57 @@ def as_rotation_matrix(q):
     return np.moveaxis(R / norm, (0, 1), (-2, -1))
 
 
+def from_rotation_matrix(rot):
+    """Return the unit quaternions for rotation matrices of shape [...,3,3].
+
+    If a matrix is not orthogonal, the closest rotation is used (Bar-Itzhack, J. Guidance 23, 1085 (2000)).
+    The sign, which does not affect the rotation, is chosen such that w >= 0.
+    """
+    R = np.moveaxis(np.asarray(rot, dtype=float), (-2, -1), (0, 1))
+    if R.shape[:2] != (3, 3):
+        raise ValueError(f"rotation matrices must have shape [...,3,3], not {np.shape(rot)}")
+
+    # the quaternion (w, x, y, z) is the eigenvector of K with the largest eigenvalue
+    K = np.array(
+        [
+            [R[0, 0] + R[1, 1] + R[2, 2], R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]],
+            [R[2, 1] - R[1, 2], R[0, 0] - R[1, 1] - R[2, 2], R[0, 1] + R[1, 0], R[0, 2] + R[2, 0]],
+            [R[0, 2] - R[2, 0], R[0, 1] + R[1, 0], R[1, 1] - R[0, 0] - R[2, 2], R[1, 2] + R[2, 1]],
+            [R[1, 0] - R[0, 1], R[0, 2] + R[2, 0], R[1, 2] + R[2, 1], R[2, 2] - R[0, 0] - R[1, 1]],
+        ]
+    )
+    _, vectors = np.linalg.eigh(np.moveaxis(K, (0, 1), (-2, -1)))
+    c = vectors[..., -1]
+
+    return from_float_array(np.where(c[..., :1] < 0, -c, c))
+
+
+def rotate_vectors(q, v, axis=-1):
+    """Rotate every vector in v by every quaternion in q.
+
+    Arguments:
+        q       quaternions
+        v       array of vectors
+        axis    axis of v, of length 3, that holds the vector components (default: last)
+
+    Returns:
+        Rotated vectors with shape q.shape + v.shape
+    """
+    v = np.asarray(v, dtype=float)
+    if v.ndim == 0 or v.shape[axis] != 3:
+        raise ValueError(f"axis {axis} of the vectors must have length 3, but their shape is {v.shape}")
+
+    R = as_rotation_matrix(q)
+    q_ndim = R.ndim - 2
+    return np.moveaxis(np.tensordot(R, v, axes=(-1, axis)), q_ndim, q_ndim + axis % v.ndim)
+
+
+zero = quaternion(0, 0, 0, 0)
 one = quaternion(1, 0, 0, 0)
 x = quaternion(0, 1, 0, 0)
 y = quaternion(0, 0, 1, 0)
 z = quaternion(0, 0, 0, 1)
+
+# these are shared (e.g. as the default orientation of every particle), so protect them from in-place edits
+for _constant in (zero, one, x, y, z):
+    _constant.components.setflags(write=False)

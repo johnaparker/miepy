@@ -1,5 +1,8 @@
 """Tests for miepy.quaternion and the rotation of VSH coefficients."""
 
+import copy
+import pickle
+
 import numpy as np
 import pytest
 
@@ -49,6 +52,69 @@ def test_rotation_vector_round_trip():
     assert np.allclose(quat.as_rotation_matrix(quat.from_rotation_vector([0, 0, 0.3])), expected)
 
 
+def test_rotation_matrix_round_trip():
+    q = random_quaternions(20)
+    R = quat.as_rotation_matrix(q)
+    identity, half_turn = np.identity(3), np.diag([-1, -1, 1])
+
+    assert np.allclose(quat.as_rotation_matrix(quat.from_rotation_matrix(R)), R)
+    assert np.allclose(quat.as_rotation_matrix(quat.from_rotation_matrix(2 * R)), R), "matrices need not be orthogonal"
+    assert np.allclose(quat.from_rotation_matrix(identity).components, [1, 0, 0, 0])
+    assert np.allclose(np.abs(quat.from_rotation_matrix(half_turn).components), [0, 0, 0, 1])
+
+
+def test_rotate_vectors():
+    q, v = random_quaternions(5), np.random.default_rng(1).normal(size=(4, 3))
+    rotated = quat.rotate_vectors(q, v)
+
+    assert rotated.shape == (5, 4, 3)
+    assert np.allclose(rotated[1, 2], (q[1] * quat.quaternion(*v[2]) * q[1].inverse()).vec)
+    assert np.allclose(quat.rotate_vectors(q, v.T, axis=0), np.swapaxes(rotated, 1, 2))
+    assert quat.rotate_vectors(q[0], v[0]).shape == (3,)
+
+
+def test_constructor_arguments():
+    """The number of arguments has the same meaning as in numpy-quaternion."""
+    assert quat.quaternion(1, 2, 3, 4).components.tolist() == [1, 2, 3, 4]
+    assert quat.quaternion(1, 2, 3).components.tolist() == [0, 1, 2, 3]
+    assert quat.quaternion(5).components.tolist() == [5, 0, 0, 0]
+    assert quat.quaternion().components.tolist() == [0, 0, 0, 0]
+    assert quat.quaternion(quat.x) == quat.x
+
+    for args in [(1, 2), (1, 2, 3, 4, 5), ([1, 2, 3, 4],), (np.arange(4),)]:
+        with pytest.raises(TypeError):
+            quat.quaternion(*args)
+
+
+def test_arithmetic():
+    q1, q2 = quat.quaternion(1, 2, 3, 4), quat.quaternion(0.5, 0, -1, 2)
+
+    assert q1 + q2 == quat.quaternion(1.5, 2, 2, 6)
+    assert q1 - q2 == quat.quaternion(0.5, 2, 4, 2)
+    assert q1 + 1 == 1 + q1 == quat.quaternion(2, 2, 3, 4)
+    assert 1 - q1 == quat.quaternion(0, -2, -3, -4)
+    assert np.allclose((q1 * (1 / q1)).components, [1, 0, 0, 0])
+    assert np.allclose((q1 / q2 * q2).components, q1.components)
+
+    q = random_quaternions(3)
+    assert np.allclose((q + np.arange(3.0)).w, q.w + np.arange(3))
+    assert np.allclose((np.arange(3.0) + q).components, (q + np.arange(3.0)).components)
+
+
+def test_constants_are_read_only():
+    for constant in (quat.zero, quat.one, quat.x, quat.y, quat.z):
+        with pytest.raises(ValueError):
+            constant.components[0] = 2
+
+
+def test_unsupported_features_point_to_numpy_quaternion():
+    with pytest.raises(AttributeError, match="install numpy-quaternion"):
+        quat.slerp  # noqa: B018
+    with pytest.raises(AttributeError, match="install numpy-quaternion"):
+        quat.one.angle()
+    assert copy.deepcopy(quat.x) == pickle.loads(pickle.dumps(quat.x)) == quat.x
+
+
 def test_quaternion_container_behavior():
     q = random_quaternions(5)
 
@@ -86,3 +152,28 @@ def test_numpy_quaternion_interoperability():
     assert np.allclose(quat.as_rotation_matrix(q), npq.as_rotation_matrix(q))
     assert np.allclose(quat.as_rotation_matrix(q_array), npq.as_rotation_matrix(q_array))
     assert np.allclose(wigner_D(3, q), wigner_D(3, quat.from_spherical_coords(0.3, 0.4)))
+
+
+def test_matches_numpy_quaternion():
+    npq = pytest.importorskip("quaternion")
+    c1, c2 = (random_quaternions(6, seed=seed).components for seed in (0, 1))
+    v = np.random.default_rng(2).normal(size=(4, 3))
+    p1, p2, q1, q2 = npq.as_quat_array(c1), npq.as_quat_array(c2), quat.as_quat_array(c1), quat.as_quat_array(c2)
+
+    for f in (
+        lambda a, b: a + b,
+        lambda a, b: a - b,
+        lambda a, b: a * b,
+        lambda a, b: a / b,
+        lambda a, b: 1 / a,  # noqa: ARG005
+        lambda a, b: 1 - a,  # noqa: ARG005
+        lambda a, b: a + 2,  # noqa: ARG005
+    ):
+        assert np.allclose(quat.as_float_array(f(q1, q2)), npq.as_float_array(f(p1, p2)))
+
+    R = npq.as_rotation_matrix(p1)
+    c = npq.as_float_array(npq.from_rotation_matrix(R))
+    assert np.allclose(quat.from_rotation_matrix(R).components, np.where(c[:, :1] < 0, -c, c))
+    assert np.allclose(quat.rotate_vectors(q1, v), npq.rotate_vectors(p1, v))
+    assert np.allclose(quat.rotate_vectors(q1, v.T, axis=0), npq.rotate_vectors(p1, v.T, axis=0))
+    assert np.array_equal(quat.quaternion(1, 2, 3).components, npq.quaternion(1, 2, 3).components)

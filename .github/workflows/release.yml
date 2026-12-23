@@ -17,6 +17,9 @@ on:
       - vcpkg
       - vcpkg.json
 
+permissions:
+  contents: read
+
 jobs:
   build-sdist:
     name: Build source distribution
@@ -135,7 +138,7 @@ jobs:
           # Windows: Bundle DLL dependencies using delvewheel
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair --add-path {project}\\vcpkg_installed\\x64-windows\\bin -w {dest_dir} {wheel}"
           # Test the wheels
-          CIBW_TEST_REQUIRES: pytest
+          CIBW_TEST_GROUPS: test
           CIBW_TEST_COMMAND: pytest {project}/tests
 
       - name: Upload wheels

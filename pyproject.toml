@@ -53,8 +53,13 @@ cmake.build-type = "Release"
 cmake.source-dir = "."
 
 [dependency-groups]
-dev = [
+test = [
     "pytest>=8.4.2",
+    # only to test that its quaternions are accepted; has no wheels for Python 3.15
+    "numpy-quaternion>=2024.0.13; python_version < '3.15'",
+]
+dev = [
+    {include-group = "test"},
     "ruff>=0.14.0",
 ]
 
