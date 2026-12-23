@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "interactions.hpp"
+#include "validate.hpp"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/complex.h>
@@ -14,7 +15,9 @@ void bind_particle_aggregate_tmatrix(py::module &m) {
                 Ref<ComplexMatrix> tmatrix, double k) {
 
                 int Nparticles = tmatrix.rows();
-                int cols = int(sqrt(tmatrix.cols()));
+                int cols = int(std::lround(std::sqrt(tmatrix.cols())));
+                require(cols*cols == tmatrix.cols(),
+                        "particle_aggregate_tmatrix: each T-matrix must be a flattened square matrix");
                 const tmatrix_t tmatrix_map(tmatrix.data(), Nparticles, cols, cols);
                 return particle_aggregate_tmatrix(positions, tmatrix_map, k);
             },
@@ -68,20 +71,41 @@ void bind_bicgstab_preconditioned_profiled(py::module &m) {
     )pbdoc");
 }
 
+static void warn_linear_solve(const linear_solve_result& result) {
+    std::string msg;
+    if (!(result.residual <= 1e-5)) {
+        msg = "The interactions between particles could not be solved accurately (relative residual = "
+            + std::to_string(result.residual) + "). Check for coincident particles and invalid materials.";
+    }
+    else if (result.fallback) {
+        msg = "The BiCGSTAB solver did not converge, so the exact solver was used instead. "
+              "Set method=miepy.solver.exact to skip the BiCGSTAB attempt.";
+    }
+    else {
+        return;
+    }
+
+    py::module_::import("warnings").attr("warn")(msg, py::module_::import("builtins").attr("RuntimeWarning"));
+}
+
 void bind_solve_linear_system(py::module &m) {
     m.def("solve_linear_system", [](const Ref<const ComplexMatrix>& agg_tmatrix,
                 const Ref<const ComplexVector>& p_src, solver method,
                 py::object M_inv_blocks_obj, int block_size) {
+                linear_solve_result result;
                 if (M_inv_blocks_obj.is_none()) {
-                    return solve_linear_system(agg_tmatrix, p_src, method);
+                    result = solve_linear_system(agg_tmatrix, p_src, method);
                 } else {
                     auto M_inv_blocks = M_inv_blocks_obj.cast<Ref<const ComplexMatrix>>();
-                    return solve_linear_system_preconditioned(agg_tmatrix, p_src, M_inv_blocks, block_size, method);
+                    result = solve_linear_system_preconditioned(agg_tmatrix, p_src, M_inv_blocks, block_size, method);
                 }
+                warn_linear_solve(result);
+                return result.solution;
             },
         "agg_tmatrix"_a, "p_src"_a, "method"_a,
         "M_inv_blocks"_a = py::none(), "block_size"_a = 0, R"pbdoc(
         Solve the linear system:  p_inc = p_src - tmatrix*p_inc
+        If BiCGSTAB does not converge, a RuntimeWarning is issued and the exact solver is used.
         Optionally accepts block-diagonal preconditioner M_inv_blocks.
     )pbdoc");
 }

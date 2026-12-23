@@ -37,7 +37,7 @@ class cluster:
         symmetry      (optional) specify system symmetries (default: no symmetries)
         interface     (optional) include an infinite interface (default: no interface)
         interactions  (optional) If True, include particle interactions (bool, default=True).
-        method        (optional) solver method: miepy.solver.bicgstab or miepy.solver.exact (default: bicgstab)
+        method        (optional) solver method: miepy.solver.bicgstab or miepy.solver.exact (default: bicgstab, which falls back to exact if it does not converge)
         """
         self.interface = interface
         if interface is not None:
