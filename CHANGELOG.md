@@ -6,10 +6,13 @@
 - Bug fix: `sphere_cluster_particle` gave wrong results when the particle was not centered on the origin (since 1.1.0)
 - Bug fix: `E_field_from_particle` and `H_field_from_particle` with `source=False` corrupted the solved incident coefficients
 - Bug fix: `dft_beam` reused the angular spectrum of the first wavelength it was evaluated at
-- Bug fix: spherical components of plane wave fields, and the far-fields of `point_dipole`
+- Bug fix: `point_dipole.E_angular` and `H_angular` returned wrong far-fields
 - Bug fix: `cluster.update` did not update the positions of the particle objects
+- Bug fix: setting a particle's `position` overwrote the array it was created with
 - Bug fix: `cylinder` ignored its `Nint` argument
-- Bug fix: errors raised by array-valued `origin`, `cluster_coefficients` with a reduced `lmax`, `sphere_cluster.E_angular(source=True)`, `y_translation_1d`, `z_translation_1d`, `drude_lorentz`, `material_info_by_author`, `plot_material_by_author`, `integral_project_source`, the interior of conducting spheres in `single_mie_sphere`, and printing `core_shell` and `dft_beam` objects
+- Bug fix: particles in a `cluster` that differed only in `tmatrix_lmax` shared one T-matrix
+- Bug fix: `sphere_cluster` accepted a list of materials whose length did not match the number of spheres; it now raises a `ValueError`
+- Bug fix: errors raised by plane wave fields with `spherical=True`, array-valued `origin`, `cluster_coefficients` with a reduced `lmax`, `sphere_cluster.E_angular(source=True)`, `y_translation_1d`, `z_translation_1d`, `drude_lorentz`, `material_info_by_author`, `plot_material_by_author`, `integral_project_source`, the interior of conducting spheres in `single_mie_sphere`, and printing `core_shell` and `dft_beam` objects
 
 ## 0.5 - 2020-05-11
 - New types of particles: `sphere_cluster_particle` for reducing a collection of spheres to a single particle. `miepy.core_shell` for a core-shell particle.
