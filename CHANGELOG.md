@@ -2,7 +2,7 @@
 - Python 3.14 and 3.15 wheels
 - Far fewer dependencies: only numpy, scipy, matplotlib and pyyaml are required, with lower minimum versions. pandas, sympy, tqdm, numpy-quaternion and spherical (and through them numba and spinsfast) are no longer installed
 - VPython is now optional: `miepy.visualize` requires `pip install "miepy[visual]"`
-- `miepy.quaternion` is now a built-in module with the subset of the numpy-quaternion API used by MiePy. Quaternions created with numpy-quaternion are still accepted
+- `miepy.quaternion` is now a built-in module with part of the numpy-quaternion API: constructors, conversions, arithmetic and rotating vectors. For the rest (powers, exponentials, `slerp`, ...), or to `import quaternion`, install numpy-quaternion yourself; its quaternions are still accepted by MiePy
 - Bug fix: `sphere_cluster_particle` gave wrong results when the particle was not centered on the origin (since 1.1.0)
 - Bug fix: `E_field_from_particle` and `H_field_from_particle` with `source=False` corrupted the solved incident coefficients
 - Bug fix: `dft_beam` reused the angular spectrum of the first wavelength it was evaluated at
