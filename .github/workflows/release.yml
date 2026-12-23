@@ -126,11 +126,12 @@ jobs:
           # Windows: Install delvewheel and bootstrap vcpkg
           CIBW_BEFORE_BUILD_WINDOWS: pip install delvewheel && cd {project}/vcpkg && bash bootstrap-vcpkg.sh
           # Windows: Set environment variables for build
+          # ({project} is not expanded here, only in commands; the relative path is resolved from the project root)
           CIBW_ENVIRONMENT_WINDOWS: >
             PATH="C:\\msys64\\mingw64\\bin;$PATH"
             VCPKG_OVERLAY_TRIPLETS={project}/vcpkg/triplets
-            VCPKG_INSTALLED_DIR={project}/vcpkg_installed
-            CMAKE_ARGS="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR={project}/vcpkg_installed -G 'MinGW Makefiles'"
+            VCPKG_INSTALLED_DIR=vcpkg_installed
+            CMAKE_ARGS="-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DVCPKG_TARGET_TRIPLET=x64-windows -DVCPKG_INSTALLED_DIR=vcpkg_installed -G 'MinGW Makefiles'"
           # Windows: Bundle DLL dependencies using delvewheel
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "delvewheel repair --add-path {project}\\vcpkg_installed\\x64-windows\\bin -w {dest_dir} {wheel}"
           # Test the wheels
