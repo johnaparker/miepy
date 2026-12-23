@@ -59,14 +59,16 @@ set(BINDINGS
 
 option(MIEPY_VALIDATE_GAUNT "Validate Gaunt recursion against direct Wigner 3j" OFF)
 
-# Detect __float128 / libquadmath support for extended-precision T-matrix
-include(CheckCXXSourceCompiles)
-check_cxx_source_compiles("
-    #include <quadmath.h>
-    int main() { __float128 x = 1.0Q; x = sqrtq(x); return 0; }
-" HAVE_QUADMATH)
-if(HAVE_QUADMATH)
-    find_library(QUADMATH_LIBRARY quadmath)
+# Detect __float128 / libquadmath support for extended-precision T-matrix (Linux/GCC only)
+# libquadmath is linked by name, since it is often in a directory that only the compiler searches
+if(NOT APPLE AND NOT WIN32)
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_REQUIRED_LIBRARIES quadmath)
+    check_cxx_source_compiles("
+        #include <quadmath.h>
+        int main() { volatile __float128 x = 2.0; x = sqrtq(x); return x > 1 ? 0 : 1; }
+    " HAVE_QUADMATH)
+    unset(CMAKE_REQUIRED_LIBRARIES)
 endif()
 
 add_library(cpp MODULE "${SOURCES}" "${BINDINGS}")
@@ -74,12 +76,11 @@ if(MIEPY_VALIDATE_GAUNT)
     target_compile_definitions(cpp PRIVATE MIEPY_VALIDATE_GAUNT)
 endif()
 target_link_libraries(cpp PRIVATE pybind11::module GSL::gsl OpenMP::OpenMP_CXX Eigen3::Eigen)
-# Link libquadmath for extended-precision T-matrix support (Linux/GCC only)
 # MIEPY_HAS_QUAD compile definition controls whether C++ code uses __float128;
-# only set when the library is actually found, to avoid undefined symbols at runtime.
-if(HAVE_QUADMATH AND QUADMATH_LIBRARY)
+# only set when libquadmath can be linked, to avoid undefined symbols at runtime.
+if(HAVE_QUADMATH)
     target_compile_definitions(cpp PRIVATE MIEPY_HAS_QUAD=1)
-    target_link_libraries(cpp PRIVATE ${QUADMATH_LIBRARY})
+    target_link_libraries(cpp PRIVATE quadmath)
 endif()
 # Link BLAS on macOS only: Accelerate benefits the LU direct solver.
 # On Linux, BLAS dispatch overhead hurts the iterative solver (many small matvecs)

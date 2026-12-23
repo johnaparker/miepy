@@ -8,15 +8,16 @@
 
 namespace py = pybind11;
 
+#if MIEPY_HAS_QUAD
+static constexpr bool has_extended_precision = true;
+#else
+static constexpr bool has_extended_precision = false;
+#endif
+
 void bind_tmatrix_submodule(py::module &m) {
     auto tmatrix_m = m.def_submodule("tmatrix", "EBCM T-matrix computation module");
 
-    tmatrix_m.attr("has_extended_precision") =
-#if MIEPY_HAS_QUAD
-        true;
-#else
-        false;
-#endif
+    tmatrix_m.attr("has_extended_precision") = has_extended_precision;
 
     tmatrix_m.def("compute_spheroid",
         [](double axis_z, double axis_xy,
@@ -53,7 +54,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -149,7 +150,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -329,7 +330,7 @@ void bind_tmatrix_submodule(py::module &m) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned at m="
                     + std::to_string(tm_result.worst_m) + " (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -424,7 +425,7 @@ void bind_tmatrix_submodule(py::module &m) {
             if (tm_result.worst_rcond < 1e-10) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";
@@ -509,7 +510,7 @@ void bind_tmatrix_submodule(py::module &m) {
             if (tm_result.worst_rcond < 1e-10) {
                 std::string msg = "EBCM T-matrix: Q31 is ill-conditioned (rcond ~ "
                     + std::to_string(tm_result.worst_rcond) + "). Results may be inaccurate.";
-                if (!extended_precision)
+                if (!extended_precision && has_extended_precision)
                     msg += " Consider using extended_precision=True or reducing lmax.";
                 else
                     msg += " Consider reducing lmax.";

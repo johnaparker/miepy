@@ -16,6 +16,7 @@
 - Bug fix: spherical Bessel functions were inaccurate for small arguments, giving wrong multipole cross-sections for particles within a few nm of the origin, and wrong fields near the center of a particle
 - Bug fix: the default BiCGSTAB solver could return an unconverged solution without any warning. The exact solver is now used if it does not converge, and a `RuntimeWarning` is issued
 - Bug fix: `grid_interpolate_source` read out-of-bounds memory at and just past the edge of a 2D grid. Positions outside of the grid now raise an error, as for 3D grids, and non-uniform grids are supported
+- Bug fix: `extended_precision=True` raised an error on Linux, since the build never detected libquadmath
 - Bug fix: invalid arguments to functions in `miepy.cpp` raise a `ValueError` instead of crashing Python
 
 ## 0.5 - 2020-05-11
