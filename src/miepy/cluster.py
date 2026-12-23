@@ -88,7 +88,7 @@ class cluster:
         self.auto_origin = False
         if origin is None:
             self.origin = np.zeros(3)
-        elif origin == "auto":
+        elif isinstance(origin, str) and origin == "auto":
             self.auto_origin = True
             self.origin = np.average(self.position, axis=0)
         else:
@@ -141,7 +141,7 @@ class cluster:
 
         p = self.p_inc[i]
         if not source:
-            p -= self.p_src[i]
+            p = p - self.p_src[i]
         E_sph = miepy.expand_E(p, self.material_data.k_b, mode=miepy.vsh_mode.incident)(rad, theta, phi)
         Einc = miepy.coordinates.vec_sph_to_cart(E_sph, theta, phi)
 
@@ -172,7 +172,7 @@ class cluster:
 
         p = self.p_inc[i]
         if not source:
-            p -= self.p_src[i]
+            p = p - self.p_src[i]
 
         H_sph = miepy.expand_H(
             p,
@@ -593,7 +593,9 @@ class cluster:
             orientation[N]    new particle orientations (array of quaternions)
         """
         if position is not None:
-            self.position = np.asarray(np.atleast_2d(position), dtype=float)
+            self.position = np.array(np.atleast_2d(position), dtype=float)
+            for i in range(self.Nparticles):
+                self.particles[i].position = self.position[i]
 
             if self.auto_origin:
                 self.origin = np.average(self.position, axis=0)

@@ -1,6 +1,6 @@
 # Include README and license
 include README.md
-include LICENSE
+include LICENSE.md
 
 # Include root CMake file
 include CMakeLists.txt

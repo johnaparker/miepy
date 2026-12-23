@@ -31,7 +31,7 @@ class cylinder(particle):
         self.radius = radius
         self.height = height
         self.extended_precision = extended_precision
-        self.Nint = 200
+        self.Nint = Nint
         self.rounded = rounded
 
         self.tmatrix_lmax = tmatrix_lmax
@@ -81,6 +81,8 @@ class cylinder(particle):
             self.height,
             self.rounded,
             self.extended_precision,
+            self.tmatrix_lmax,
+            self.Nint,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

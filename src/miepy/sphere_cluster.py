@@ -58,7 +58,7 @@ class sphere_cluster:
         self.position = np.asarray(np.atleast_2d(position), dtype=float)
         self.radius = atleast(radius, dim=1, length=self.position.shape[0], dtype=float)
         self.material = atleast(material, dim=1, length=self.position.shape[0], dtype=object)
-        if self.position.shape[0] != self.radius.shape[0] != self.material.shape[0]:
+        if not (self.position.shape[0] == self.radius.shape[0] == self.material.shape[0]):
             raise ValueError("The shapes of position, radius, and material do not match")
         self.Nparticles = self.radius.shape[0]
         self.symmetry = symmetry
@@ -76,7 +76,7 @@ class sphere_cluster:
         self.auto_origin = False
         if origin is None:
             self.origin = np.zeros(3)
-        elif origin == "auto":
+        elif isinstance(origin, str) and origin == "auto":
             self.auto_origin = True
             self.origin = np.average(self.position, axis=0)
         else:
@@ -166,7 +166,7 @@ class sphere_cluster:
 
         p = self.p_inc[i]
         if not source:
-            p -= self.p_src[i]
+            p = p - self.p_src[i]
         E_sph = miepy.expand_E(p, self.material_data.k_b, mode=miepy.vsh_mode.incident)(rad, theta, phi)
         Einc = miepy.coordinates.vec_sph_to_cart(E_sph, theta, phi)
 
@@ -197,7 +197,7 @@ class sphere_cluster:
 
         p = self.p_inc[i]
         if not source:
-            p -= self.p_src[i]
+            p = p - self.p_src[i]
 
         H_sph = miepy.expand_H(
             p,
@@ -403,8 +403,9 @@ class sphere_cluster:
         if radius is None:
             radius = 1e6 * 2 * np.pi / self.material_data.k_b
 
-        E = self.E_field(radius, theta, phi, interior=False, source=False, far=True, spherical=True)[1:]
-        if source:
+        include_source = source and self.interface is None
+        E = self.E_field(radius, theta, phi, interior=False, source=include_source, far=True, spherical=True)[1:]
+        if source and self.interface is not None:
             reflected = self.source.reflect(self.interface, self.medium, self.wavelength)
             E += reflected.E_angular(theta, phi, self.material_data.k_b, radius=radius, origin=self.origin)
 

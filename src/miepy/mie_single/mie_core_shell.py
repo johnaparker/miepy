@@ -103,8 +103,8 @@ class single_mie_core_shell:
             self.cn[:, n] = sol[:, 2]
             self.dn[:, n] = sol[:, 3]
 
-        self.an = np.nan_to_num(self.an)
-        self.bn = np.nan_to_num(self.bn)
+        self.an[...] = np.nan_to_num(self.an)
+        self.bn[...] = np.nan_to_num(self.bn)
 
         self.computed = True
         return self.an, self.bn

@@ -81,6 +81,7 @@ class regular_prism(particle):
             self.width,
             self.height,
             self.extended_precision,
+            self.tmatrix_lmax,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

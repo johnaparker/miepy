@@ -40,7 +40,7 @@ class sphere_cluster_particle(particle):
 
     def __repr__(self):
         return f"""{self.__class__.__name__}:
-    Nparticles = self.Nparticles
+    Nparticles = {self.Nparticles}
     position = {self.position}
     orientation = {self.orientation}
     """
@@ -51,7 +51,7 @@ class sphere_cluster_particle(particle):
             eps[i] = self.p_material[i].eps(wavelength)
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_sphere_cluster(
-            self.p_position,
+            self.p_position - self.com,
             self.p_radii,
             self.p_lmax,
             self.lmax_cluster,
@@ -66,7 +66,7 @@ class sphere_cluster_particle(particle):
         return self.tmatrix
 
     def enclosed_radius(self):
-        return np.max(np.linalg.norm(self.p_position - self.position[np.newaxis], axis=1)) + np.max(self.p_radii)
+        return np.max(np.linalg.norm(self.p_position - self.com, axis=1)) + np.max(self.p_radii)
 
     def _dict_key(self, wavelength):
         return self.id

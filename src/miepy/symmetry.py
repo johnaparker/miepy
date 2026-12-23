@@ -32,8 +32,8 @@ def x_translation_1d(k):
 def y_translation_1d(k):
     def generate(N):
         ypos = generator_1d(N, k)
-        xpos = np.zeros_like(xpos)
-        zpos = np.zeros_like(xpos)
+        xpos = np.zeros_like(ypos)
+        zpos = np.zeros_like(ypos)
 
         return xpos, ypos, zpos
 
@@ -43,8 +43,8 @@ def y_translation_1d(k):
 def z_translation_1d(k):
     def generate(N):
         zpos = generator_1d(N, k)
-        xpos = np.zeros_like(xpos)
-        ypos = np.zeros_like(xpos)
+        xpos = np.zeros_like(zpos)
+        ypos = np.zeros_like(zpos)
 
         return xpos, ypos, zpos
 

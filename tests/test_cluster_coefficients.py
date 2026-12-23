@@ -1,7 +1,6 @@
 """test cluster scattering coefficients for a monomer and dimer."""
 
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -14,7 +13,7 @@ def test_cross_section_methods_monomer(plot=False):
     C1 = np.zeros_like(wavelengths)
     C2 = np.zeros([len(wavelengths), 2, 2])
 
-    for i, wavelength in enumerate(tqdm(wavelengths)):
+    for i, wavelength in enumerate(wavelengths):
         cluster = miepy.sphere_cluster(
             position=[0, 0, 0],
             radius=75 * nm,
@@ -51,7 +50,7 @@ def test_cross_section_methods_dimer(plot=False):
     C2 = np.zeros([len(wavelengths), 2, 4])
     separation = 200 * nm
 
-    for i, wavelength in enumerate(tqdm(wavelengths)):
+    for i, wavelength in enumerate(wavelengths):
         cluster = miepy.sphere_cluster(
             position=[[-separation / 2, 0, 0], [separation / 2, 0, 0]],
             radius=75 * nm,
@@ -101,7 +100,7 @@ def test_cross_section_methods_hex_array(plot=False):
     C1 = np.zeros(len(test_wavelengths))
     C2 = np.zeros([len(test_wavelengths), 2, lmax_cluster])
 
-    for i, wavelength in enumerate(tqdm(test_wavelengths)):
+    for i, wavelength in enumerate(test_wavelengths):
         cluster = miepy.sphere_cluster(
             position=hex_pos,
             radius=75 * nm,

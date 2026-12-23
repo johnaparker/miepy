@@ -230,7 +230,7 @@ def integral_project_source_onto(src, k, ftype, n, m, origin=None, sampling=30, 
     X, Y, Z = coordinates.sph_to_cart(r, THETA, PHI, origin=origin)
     E = src.E_field(X, Y, Z, k)
 
-    return project_fields_onto(E, r, k, ftype, n, m, mode, spherical=False)
+    return integral_project_fields_onto(E, r, k, ftype, n, m, mode, spherical=False)
 
 
 def integral_project_fields(E, r, k, lmax, mode=vsh_mode.outgoing, spherical=False):
@@ -273,8 +273,8 @@ def integral_project_source(src, k, lmax, origin=None, sampling=30, mode=vsh_mod
     p = np.zeros([2, rmax], dtype=complex)
 
     for i, n, m in mode_indices(lmax):
-        p[0, i] = project_source_onto(src, k, "electric", n, m, origin, sampling, mode)
-        p[1, i] = project_source_onto(src, k, "magnetic", n, m, origin, sampling, mode)
+        p[0, i] = integral_project_source_onto(src, k, "electric", n, m, origin, sampling, mode)
+        p[1, i] = integral_project_source_onto(src, k, "magnetic", n, m, origin, sampling, mode)
 
     return p
 

@@ -91,6 +91,7 @@ class plane_wave(polarized_propagating_source):
 
     def E_field(self, x1, x2, x3, k, far=False, spherical=False):
         if spherical:
+            theta, phi = x2, x3
             x1, x2, x3 = miepy.coordinates.sph_to_cart(x1, x2, x3)
 
         amp = (
@@ -102,12 +103,13 @@ class plane_wave(polarized_propagating_source):
 
         E = np.einsum("i...,...->i...", pol, amp)
         if spherical:
-            E = miepy.coordinates.cart_to_sph(*E)
+            E = miepy.coordinates.vec_cart_to_sph(E, theta, phi)
 
         return E
 
     def H_field(self, x1, x2, x3, k, far=False, spherical=False):
         if spherical:
+            theta, phi = x2, x3
             x1, x2, x3 = miepy.coordinates.sph_to_cart(x1, x2, x3)
 
         amp = (
@@ -119,7 +121,7 @@ class plane_wave(polarized_propagating_source):
 
         H = np.einsum("i...,...->i...", pol, amp)
         if spherical:
-            H = miepy.coordinates.cart_to_sph(*H)
+            H = miepy.coordinates.vec_cart_to_sph(H, theta, phi)
 
         return H
 
@@ -163,11 +165,11 @@ class plane_wave(polarized_propagating_source):
 
     # TODO: implement origin
     def E_angular(self, theta, phi, k, radius=None, origin=None):
-        return self.angular_spectrum(theta, phi, j)
+        return self.angular_spectrum(theta, phi, k)
 
     # TODO: implement origin
     def H_angular(self, theta, phi, k, radius=None, origin=None):
-        return self.angular_spectrum(theta, phi, j)
+        return self.angular_spectrum(theta, phi, k)
 
     def reflect(self, interface, medium, wavelength):
         theta = np.pi - self.theta

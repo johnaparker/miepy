@@ -1,8 +1,41 @@
 """VSH rotation functions."""
 
+from functools import lru_cache
+
 import numpy as np
 
 import miepy
+
+
+@lru_cache(maxsize=64)
+def _jy_eigenvectors(n):
+    """Return the eigenvectors of the angular momentum operator Jy, ordered by eigenvalue m = -n, ..., n."""
+    m = np.arange(-n, n)
+    raising = np.diag(np.sqrt(n * (n + 1) - m * (m + 1)), k=-1)
+    _, vectors = np.linalg.eigh((raising - raising.T) / 2j)
+
+    return vectors
+
+
+def wigner_D(n, quat):
+    """Wigner D-matrix for a given multipole order, D[m',m] = exp(i*m'*alpha) * d[m',m](beta) * exp(i*m*gamma).
+
+    The small d-matrix is evaluated from the spectral decomposition of Jy, which (unlike the explicit factorial
+    sum) does not lose precision for large n.
+
+    Arguments:
+        n       multipole order
+        quat    quaternion representing the rotation
+
+    Returns:
+        D[2n+1,2n+1]
+    """
+    alpha, beta, gamma = miepy.quaternion.as_euler_angles(quat)
+    m = np.arange(-n, n + 1)
+    V = _jy_eigenvectors(n)
+    d = np.real((V * np.exp(-1j * beta * m)) @ V.conj().T)
+
+    return np.exp(1j * alpha * m)[:, np.newaxis] * d * np.exp(1j * gamma * m)
 
 
 def vsh_rotation_matrix(n, quat):
@@ -15,17 +48,8 @@ def vsh_rotation_matrix(n, quat):
     Returns:
         Rotation matrix R[2n+1,2n+1], such that p' = R*p
     """
-    import warnings
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        import spherical
-
-    l = 2 * n + 1
-    R = spherical.wigner_D(quat.components, n, n).reshape((l, l))
-
     m = np.arange(-n, n + 1)
-    R *= np.power(-1.0, np.subtract.outer(m, m))
+    R = wigner_D(n, quat) * np.power(-1.0, np.subtract.outer(m, m))
 
     return np.conj(R)
 

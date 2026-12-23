@@ -14,7 +14,7 @@ class particle:
             orientation   particle orientation
             material      particle material (miepy.material object)
         """
-        self._position = np.asarray(position, dtype=float)
+        self._position = np.array(position, dtype=float)
 
         if orientation is None:
             self._orientation = miepy.quaternion.one

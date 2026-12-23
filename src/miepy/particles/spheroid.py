@@ -62,6 +62,7 @@ class spheroid(particle):
             self.axis_xy,
             self.axis_z,
             self.extended_precision,
+            self.tmatrix_lmax,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

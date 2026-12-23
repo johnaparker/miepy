@@ -149,6 +149,12 @@ Performance-critical operations in cpp/src/, exposed via pybind11 as `miepy.cpp`
 - **Special function evaluations**: Spherical Bessel/Hankel, associated Legendre, Wigner 3j.
 - **BLAS**: Linked via Accelerate on macOS. On Linux, BLAS dispatch overhead hurts the iterative solver, so Eigen's internal kernels are used instead. Configured in `cpp/CMakeLists.txt`.
 
+### Quaternions and Rotations
+
+- `miepy.quaternion` (src/miepy/quaternion.py) is an in-house, NumPy-only module that follows numpy-quaternion's conventions. Do not reintroduce `numpy-quaternion` or `spherical`: they pull in numba and block new Python versions.
+- Wigner D-matrices are computed in `src/miepy/vsh/vsh_rotation.py`.
+- Runtime dependencies are deliberately limited to numpy, scipy, matplotlib and pyyaml. VPython is the optional `visual` extra.
+
 ### GPU Backend (Optional)
 
 An optional GPU backend (implemented via JAX) provides GPU-accelerated solving. Install with `pip install miepy[gpu]`.

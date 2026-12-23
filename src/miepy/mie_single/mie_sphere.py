@@ -154,9 +154,9 @@ class single_mie_sphere:
         yn = riccati_2(self.lmax, xvals)
 
         if self.material.name == "metal":
-            f = self.material_data["mu_b"] / self.material_data["mu"]
-            c = (jn[0] * yn[1] - yn[0] * jn[1]) / (f * yn[0] * jnm[1])
-            d = (jn[0] * yn[1] - yn[0] * jn[1]) / (f * jnm[0] * yn[1])
+            # fields vanish inside a perfect conductor
+            c = np.zeros_like(jn[0])
+            d = np.zeros_like(jn[0])
         else:
             jnm = riccati_1(self.lmax, m * xvals)
             c = (m * jn[0] * yn[1] - m * yn[0] * jn[1]) / (jnm[0] * yn[1] - mt * yn[0] * jnm[1])

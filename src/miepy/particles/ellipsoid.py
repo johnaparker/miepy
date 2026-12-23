@@ -27,8 +27,8 @@ class ellipsoid(particle):
     position = {self.position} m
     orientation = {self.orientation}
     rx = {self.rx:.2e} m
-    ry = {self.rx:.2e} m
-    rz = {self.rx:.2e} m
+    ry = {self.ry:.2e} m
+    rz = {self.rz:.2e} m
     material = {self.material}"""
 
     def is_inside(self, pos):
@@ -65,6 +65,7 @@ class ellipsoid(particle):
             self.ry,
             self.rz,
             self.extended_precision,
+            self.tmatrix_lmax,
             self.material.eps(wavelength).item(),
             self.material.mu(wavelength).item(),
         )

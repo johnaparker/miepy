@@ -2,7 +2,6 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -16,7 +15,7 @@ separations = np.linspace(2 * radius + 10 * nm, 2 * radius + 700 * nm, 50)
 force = np.zeros((3,) + separations.shape)
 torque = np.zeros_like(force)
 
-for i, separation in enumerate(tqdm(separations)):
+for i, separation in enumerate(separations):
     sol = miepy.sphere_cluster(
         position=[[separation / 2, 0, 0], [-separation / 2, 0, 0]],
         radius=radius,

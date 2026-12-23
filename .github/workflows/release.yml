@@ -7,6 +7,15 @@ on:
         description: 'Version tag (e.g., v1.2.3)'
         required: true
         type: string
+  # Build and test every wheel, without publishing, when a pull request touches the build
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - pyproject.toml
+      - CMakeLists.txt
+      - cpp/**
+      - vcpkg
+      - vcpkg.json
 
 jobs:
   build-sdist:
@@ -14,18 +23,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Check that the version tag matches pyproject.toml
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: test "$VERSION" = "v$(uv version --short)"
 
       - name: Build sdist
         run: uv build --sdist
 
       - name: Upload sdist
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-sdist
           path: dist/*.tar.gz
@@ -41,7 +56,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -87,9 +102,9 @@ jobs:
             unzip
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v3.2
+        uses: pypa/cibuildwheel@v4.4.0
         env:
-          CIBW_BUILD: cp311-* cp312-* cp313-*
+          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp315-*
           CIBW_SKIP: "*-musllinux_* *-win32"
           # Linux: Use manylinux_2_28 (AlmaLinux 8, modern toolchain)
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
@@ -121,12 +136,9 @@ jobs:
           # Test the wheels
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_COMMAND: pytest {project}/tests
-          # Skip tests on macOS Intel: llvmlite (transitive dep via numba) has no
-          # pre-built x86_64 macOS wheel and fails to build from source
-          CIBW_TEST_SKIP: "*-macosx_x86_64"
 
       - name: Upload wheels
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.os }}
           path: ./wheelhouse/*.whl
@@ -135,20 +147,21 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [build-sdist, build-wheels]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
 
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           path: dist-all
           merge-multiple: true
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Publish to PyPI
         env:
@@ -164,13 +177,13 @@ jobs:
 
     steps:
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           path: dist-all
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.version }}
           name: Release ${{ inputs.version }}

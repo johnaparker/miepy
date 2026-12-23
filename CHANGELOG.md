@@ -1,3 +1,16 @@
+## 1.2.0 - 2026-12-22
+- Python 3.14 and 3.15 wheels
+- Far fewer dependencies: only numpy, scipy, matplotlib and pyyaml are required, with lower minimum versions. pandas, sympy, tqdm, numpy-quaternion and spherical (and through them numba and spinsfast) are no longer installed
+- VPython is now optional: `miepy.visualize` requires `pip install "miepy[visual]"`
+- `miepy.quaternion` is now a built-in module with the subset of the numpy-quaternion API used by MiePy. Quaternions created with numpy-quaternion are still accepted
+- Bug fix: `sphere_cluster_particle` gave wrong results when the particle was not centered on the origin (since 1.1.0)
+- Bug fix: `E_field_from_particle` and `H_field_from_particle` with `source=False` corrupted the solved incident coefficients
+- Bug fix: `dft_beam` reused the angular spectrum of the first wavelength it was evaluated at
+- Bug fix: spherical components of plane wave fields, and the far-fields of `point_dipole`
+- Bug fix: `cluster.update` did not update the positions of the particle objects
+- Bug fix: `cylinder` ignored its `Nint` argument
+- Bug fix: errors raised by array-valued `origin`, `cluster_coefficients` with a reduced `lmax`, `sphere_cluster.E_angular(source=True)`, `y_translation_1d`, `z_translation_1d`, `drude_lorentz`, `material_info_by_author`, `plot_material_by_author`, `integral_project_source`, the interior of conducting spheres in `single_mie_sphere`, and printing `core_shell` and `dft_beam` objects
+
 ## 0.5 - 2020-05-11
 - New types of particles: `sphere_cluster_particle` for reducing a collection of spheres to a single particle. `miepy.core_shell` for a core-shell particle.
 - New `dft_beam` and `scalar_dft_beam` sources that take as input the E field in an XY-plane, and the angular far-field is determined via a discrete Fourier transform

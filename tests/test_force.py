@@ -1,7 +1,6 @@
 """Comapre analytic force and torque expressions to integrated Maxwell stress tensor."""
 
 import numpy as np
-from tqdm import tqdm
 
 import miepy
 
@@ -18,7 +17,7 @@ analytic_torque = np.zeros_like(analytic_force)
 mst_force = np.zeros_like(analytic_force)
 mst_torque = np.zeros_like(analytic_force)
 
-for i, separation in enumerate(tqdm(separations)):
+for i, separation in enumerate(separations):
     mie = miepy.sphere_cluster(
         position=[[separation / 2, 0, 0], [-separation / 2, 0, 0]],
         radius=radius,
