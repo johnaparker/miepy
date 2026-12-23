@@ -92,7 +92,7 @@
 - Bug fix: forces and torques off by an index of refraction of the medium
 
 ## 0.4.4 - 2020-04-26
-- Bug fix: forces and torques off by an index of refraction of the medium
+- Bug fix: forces and torques off by an index of refraction of the medium, including `single_mie_sphere.radiation_force`
 - Gaussian and Hermite-Gaussian beams use the angular profile from 0.4.2 again, undoing the change in 0.4.3
 
 ## 0.4.3 - 2020-03-20
