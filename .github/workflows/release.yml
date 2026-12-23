@@ -7,7 +7,7 @@ on:
         description: 'Version tag (e.g., v1.2.3)'
         required: true
         type: string
-  # Build and test every wheel, without publishing, when a pull request touches the build
+  # When a pull request touches the build, build and test the wheels for the latest Python without publishing
   pull_request:
     paths:
       - .github/workflows/release.yml
@@ -19,6 +19,12 @@ on:
 
 permissions:
   contents: read
+
+# A new push to a pull request cancels its running build. Every other run is in a group of its own, so a release
+# is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-sdist:
@@ -117,7 +123,8 @@ jobs:
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.4.0
         env:
-          CIBW_BUILD: cp311-* cp312-* cp313-* cp314-* cp315-*
+          # Releases build every supported Python, everything else only the latest
+          CIBW_BUILD: ${{ github.event_name == 'workflow_dispatch' && 'cp311-* cp312-* cp313-* cp314-* cp315-*' || 'cp315-*' }}
           CIBW_SKIP: "*-musllinux_* *-win32"
           # Linux: Use manylinux_2_28 (AlmaLinux 8, modern toolchain)
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
