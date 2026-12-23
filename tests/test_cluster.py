@@ -30,11 +30,13 @@ def test_off_center_particle(plot=False):
         C2[i], A2[i], E2[i] = sol.cross_sections()
 
     if not plot:
-        for a, b, tol in [(C1, C2, 1e-15), (A1, A2, 1e-14), (E1, E2, 1e-15)]:
+        # absorption is a difference of two terms ~50x larger than itself,
+        # so its rounding error scales with the extinction
+        extinction = np.average(E1 + E2) / 2
+        for a, b, scale in [(C1, C2, np.average(C1 + C2) / 2), (A1, A2, extinction), (E1, E2, extinction)]:
             L2 = np.linalg.norm(a - b) / a.shape[0]
-            avg = np.average(a + b) / 2
-            print(L2, avg)
-            assert L2 < tol * avg
+            print(L2, scale)
+            assert L2 < 1e-15 * scale
 
     else:
         fig, ax = plt.subplots()
