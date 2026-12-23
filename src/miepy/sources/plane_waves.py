@@ -68,18 +68,11 @@ class plane_wave(polarized_propagating_source):
         if polarization == direction[-1]:
             raise ValueError("polarization cannot be the same as the direction of propagation")
 
-        if polarization == "x":
-            if direction[-1] == "z":
-                pol = [1, 0]
-            else:
-                pol = [0, -1]
-        elif polarization == "y":
-            if direction[-1] == "x":
-                pol = [0, 1]
-            else:
-                pol = [0, 1]
-        elif polarization == "z":
-            pol = [-1, 0]
+        if polarization in ("x", "y", "z"):
+            # (TM, TE) components of the unit vector along +x, +y, or +z
+            _, n_tm, n_te = miepy.coordinates.sph_basis_vectors(theta, phi)
+            axis = "xyz".index(polarization)
+            pol = np.round([n_tm[axis], n_te[axis]])
         elif polarization == "rhc":
             pol = [1, 1j]
         elif polarization == "lhc":
@@ -127,6 +120,7 @@ class plane_wave(polarized_propagating_source):
 
     def structure(self, position, k, lmax):
         position = np.asarray(position)
+        theta, phi, polarization = self._principal_angles()
 
         Nparticles = len(position)
         rmax = miepy.vsh.lmax_to_rmax(lmax)
@@ -138,30 +132,52 @@ class plane_wave(polarized_propagating_source):
         m_vals = np.empty(rmax, dtype=int)
 
         for i, n, m in miepy.mode_indices(lmax):
-            pi_vals[i] = pi_func(n, m, self.theta)
-            tau_vals[i] = tau_func(n, m, self.theta)
+            pi_vals[i] = pi_func(n, m, theta)
+            tau_vals[i] = tau_func(n, m, theta)
             Emn_vals[i] = np.abs(miepy.vsh.Emn(m, n))
             m_vals[i] = m
 
         # Vectorize over all particles via broadcasting
         phases = k * (position @ self.k_hat) + self.phase           # [N]
         exp_factors = (self.amplitude
-            * np.exp(1j * (phases[:, None] - m_vals * self.phi))
+            * np.exp(1j * (phases[:, None] - m_vals * phi))
             * Emn_vals)                                              # [N, rmax]
 
         p_src = np.empty([Nparticles, 2, rmax], dtype=complex)
-        p_src[:, 0, :] = exp_factors * (tau_vals * self.polarization[0]
-                                         - 1j * pi_vals * self.polarization[1])
-        p_src[:, 1, :] = exp_factors * (pi_vals * self.polarization[0]
-                                         - 1j * tau_vals * self.polarization[1])
+        p_src[:, 0, :] = exp_factors * (tau_vals * polarization[0]
+                                         - 1j * pi_vals * polarization[1])
+        p_src[:, 1, :] = exp_factors * (pi_vals * polarization[0]
+                                         - 1j * tau_vals * polarization[1])
 
         return p_src
 
+    def _principal_angles(self):
+        """Return the equivalent (theta, phi, polarization) with theta in the range [0, pi]."""
+        theta = np.mod(self.theta, 2 * np.pi)
+        if theta <= np.pi:
+            return theta, self.phi, self.polarization
+
+        # the TM and TE unit vectors both change sign
+        return 2 * np.pi - theta, self.phi + np.pi, -self.polarization
+
+    def _delta_function(self, theta, phi, polarization):
+        """Angular components [2,...] of a plane wave: infinite along the direction of propagation, otherwise 0."""
+        theta, phi = np.broadcast_arrays(theta, phi)
+        theta_0, phi_0, _ = self._principal_angles()
+
+        idx = theta == theta_0
+        if theta_0 not in (0, np.pi):
+            idx = idx & np.isclose(np.exp(1j * phi), np.exp(1j * phi_0), rtol=0, atol=1e-12)
+
+        E = np.zeros((2,) + theta.shape, dtype=complex)
+        for i in range(2):
+            if polarization[i] != 0:
+                E[i, idx] = np.inf
+
+        return E
+
     def angular_spectrum(self, theta, phi, k):
-        if theta == self.theta and phi == self.phi:
-            return np.inf
-        else:
-            return 0
+        return self._delta_function(theta, phi, self.polarization)
 
     # TODO: implement origin
     def E_angular(self, theta, phi, k, radius=None, origin=None):
@@ -169,13 +185,13 @@ class plane_wave(polarized_propagating_source):
 
     # TODO: implement origin
     def H_angular(self, theta, phi, k, radius=None, origin=None):
-        return self.angular_spectrum(theta, phi, k)
+        return self._delta_function(theta, phi, self.polarization[::-1])
 
     def reflect(self, interface, medium, wavelength):
         theta = np.pi - self.theta
         phi = self.phi
         k = 2 * np.pi * medium.index(wavelength) / wavelength
-        phase = self.phase - 2 * k * self.k_hat[2] * interface.z
+        phase = self.phase + 2 * k * self.k_hat[2] * interface.z
 
         r_parallel, r_perp = interface.reflection_coefficients(self.theta, wavelength, medium)
 
@@ -194,7 +210,8 @@ class plane_wave(polarized_propagating_source):
 
         theta = np.arcsin(np.sin(self.theta) / m)
         phi = self.phi
-        phase = self.phase
+        k = 2 * np.pi * medium.index(wavelength) / wavelength
+        phase = self.phase + k * (self.k_hat[2] - m * np.cos(theta)) * interface.z
 
         t_parallel, t_perp = interface.transmission_coefficients(self.theta, wavelength, medium)
 

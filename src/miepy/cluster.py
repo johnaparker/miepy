@@ -1,10 +1,12 @@
 """The Generalized Mie Theory (GMT) for a collection of particles."""
 
+import warnings
 from functools import partial
 
 import numpy as np
 
 import miepy
+from miepy.sphere_cluster import _build_n_index
 
 
 # TODO: make several properties... such as wavelength, source, position, etc.
@@ -99,7 +101,17 @@ class cluster:
             self.material, self.medium, wavelength=self.wavelength
         )
 
-        ### expansion coefficients
+        ### interior mie coefficients (only known for spheres)
+        self.mie_int = np.full([self.Nparticles, 2, self.lmax], np.nan, dtype=complex)
+        mie_int = {}
+        for i, particle in enumerate(self.particles):
+            if isinstance(particle, miepy.sphere):
+                key = particle._dict_key(wavelength)
+                if key not in mie_int:
+                    mie_int[key] = self._interior_mie_coefficients(i)
+                self.mie_int[i] = mie_int[key]
+
+        ### expansion coefficients (p_int is NaN if the particle is not a sphere)
         self.p_inc = np.zeros([self.Nparticles, 2, self.rmax], dtype=complex)
         self.p_scat = np.zeros([self.Nparticles, 2, self.rmax], dtype=complex)
         self.p_int = np.zeros([self.Nparticles, 2, self.rmax], dtype=complex)
@@ -223,7 +235,9 @@ class cluster:
             x1        x/r position (array-like)
             x2        y/theta position (array-like)
             x3        z/phi position (array-like)
-            interior  (optional) compute interior fields (bool, default=True)
+            interior  (optional) compute interior fields (bool, default=True). Only available for spheres: for any
+                      other particle, the fields within its circumscribing sphere are NaN. If False, use the
+                      expansion of the scattered fields everywhere, which can diverge within that sphere
             source    (optional) include the source field (bool, default=True)
             mask      (optional) set interior fields to 0 (bool, default=False)
             far       (optional) use expressions valid only for far-field (bool, default=False)
@@ -247,7 +261,8 @@ class cluster:
 
         for i in range(self.Nparticles):
             rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
-            E_sph = expand(self.p_scat[i], self.material_data.k_b)(rad, theta, phi)
+            with np.errstate(divide="ignore", invalid="ignore"):  # singular at the center of the particle
+                E_sph = expand(self.p_scat[i], self.material_data.k_b)(rad, theta, phi)
             E += miepy.coordinates.vec_sph_to_cart(E_sph, theta, phi)
 
         if source:
@@ -258,6 +273,13 @@ class cluster:
             for i in range(self.Nparticles):
                 x0, y0, z0 = self.position[i]
                 idx = (x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2 < self.particles[i].enclosed_radius() ** 2
+                if not isinstance(self.particles[i], miepy.sphere):
+                    self._fill_unknown_fields(E, idx, self.particles[i])
+                    continue
+                if self.particles[i].conducting:
+                    E[:, idx] = 0  # fields vanish inside a perfect conductor
+                    continue
+
                 k_int = 2 * np.pi * self.material_data.n[i] / self.wavelength
 
                 rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
@@ -285,7 +307,9 @@ class cluster:
             x1        x/r position (array-like)
             x2        y/theta position (array-like)
             x3        z/phi position (array-like)
-            interior  (optional) compute interior fields (bool, default=True)
+            interior  (optional) compute interior fields (bool, default=True). Only available for spheres: for any
+                      other particle, the fields within its circumscribing sphere are NaN. If False, use the
+                      expansion of the scattered fields everywhere, which can diverge within that sphere
             source    (optional) include the source field (bool, default=True)
             mask      (optional) set interior fields to 0 (bool, default=False)
             far       (optional) use expressions valid only for far-field (bool, default=False)
@@ -309,9 +333,10 @@ class cluster:
 
         for i in range(self.Nparticles):
             rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
-            H_sph = expand(
-                self.p_scat[i], self.material_data.k_b, eps=self.material_data.eps_b, mu=self.material_data.mu_b
-            )(rad, theta, phi)
+            with np.errstate(divide="ignore", invalid="ignore"):  # singular at the center of the particle
+                H_sph = expand(
+                    self.p_scat[i], self.material_data.k_b, eps=self.material_data.eps_b, mu=self.material_data.mu_b
+                )(rad, theta, phi)
             H += miepy.coordinates.vec_sph_to_cart(H_sph, theta, phi)
 
         if source:
@@ -322,6 +347,13 @@ class cluster:
             for i in range(self.Nparticles):
                 x0, y0, z0 = self.position[i]
                 idx = (x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2 < self.particles[i].enclosed_radius() ** 2
+                if not isinstance(self.particles[i], miepy.sphere):
+                    self._fill_unknown_fields(H, idx, self.particles[i])
+                    continue
+                if self.particles[i].conducting:
+                    H[:, idx] = 0  # fields vanish inside a perfect conductor
+                    continue
+
                 k_int = 2 * np.pi * self.material_data.n[i] / self.wavelength
 
                 rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
@@ -357,7 +389,7 @@ class cluster:
         """
         # TODO better expression far default far-radius
         if radius is None:
-            radius = 2 * np.pi / self.material_data.k_b
+            radius = 1e6 * 2 * np.pi / self.material_data.k_b
 
         return self.E_field(radius, theta, phi, interior=False, source=source, far=True, spherical=True)[1:]
 
@@ -372,7 +404,7 @@ class cluster:
         """
         # TODO better expression far default far-radius
         if radius is None:
-            radius = 2 * np.pi / self.material_data.k_b
+            radius = 1e6 * 2 * np.pi / self.material_data.k_b
 
         return self.H_field(radius, theta, phi, interior=False, source=source, far=True, spherical=True)[1:]
 
@@ -649,11 +681,49 @@ class cluster:
 
     def _solve_without_interactions(self):
         self.p_inc[...] = self.p_src
-        self.p_scat[...] = np.einsum("naibj,nbj->nai", self.tmatrix, self.p_inc)
+        self._solve_scattered_and_interior()
 
     def _solve_interactions(self):
         agg_tmatrix = miepy.interactions.particle_aggregate_tmatrix(self.position, self.tmatrix, self.material_data.k_b)
         method = self.method if self.method is not None else miepy.solver.bicgstab
         self.p_inc[...] = miepy.interactions.solve_linear_system(agg_tmatrix, self.p_src, method=method)
+        self._solve_scattered_and_interior()
 
+    def _solve_scattered_and_interior(self):
         self.p_scat[...] = np.einsum("naibj,nbj->nai", self.tmatrix, self.p_inc)
+        self.p_int[...] = self.p_inc * self.mie_int[:, ::-1, _build_n_index(self.lmax)]
+
+    def _interior_mie_coefficients(self, i):
+        """Interior Mie coefficients [2,lmax] of particle i, which must be a sphere."""
+        return np.transpose(
+            [
+                miepy.mie_single.mie_sphere_interior_coefficients(
+                    self.particles[i].radius,
+                    n,
+                    self.material_data.eps[i],
+                    self.material_data.mu[i],
+                    self.material_data.eps_b,
+                    self.material_data.mu_b,
+                    self.material_data.k_b,
+                    conducting=self.particles[i].conducting,
+                )
+                for n in range(1, self.lmax + 1)
+            ]
+        )
+
+    @staticmethod
+    def _fill_unknown_fields(F, idx, particle):
+        """Set the field F[3,...] to NaN at the points idx within the circumscribing sphere of a non-spherical particle.
+
+        The interior fields are not computed, and the expansion of the scattered fields is only guaranteed to
+        converge outside of the circumscribing sphere.
+        """
+        if np.any(idx):
+            F[:, idx] = np.nan
+            warnings.warn(
+                f"fields within the circumscribing sphere of a {type(particle).__name__} are not available and are set "
+                "to NaN. Use mask=True to set them to 0, or interior=False to use the expansion of the scattered "
+                "fields, which can be inaccurate there",
+                RuntimeWarning,
+                stacklevel=3,
+            )

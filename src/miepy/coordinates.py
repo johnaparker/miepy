@@ -24,7 +24,7 @@ def cart_to_sph(x, y, z, origin=None):
 
     x0, y0, z0 = origin
     r = ((x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2) ** 0.5
-    theta = np.arccos((z - z0) / r)
+    theta = np.arccos((z - z0) / np.where(r == 0, 1, r))  # theta is arbitrary at the origin
     phi = np.arctan2(y - y0, x - x0)
 
     return r, theta, phi

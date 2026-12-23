@@ -34,9 +34,30 @@ def get_zn_far(mode):
         raise TypeError(f"{mode} is not a valid type of mode")
 
 
+def _radial_functions(n, kr, mode):
+    """Evaluate the radial dependence of the vsh functions: zn(kr), zn(kr)/kr and [kr*zn(kr)]'/kr."""
+    zn = get_zn(mode)
+
+    if mode not in (vsh_mode.incident, vsh_mode.interior):
+        H = np.asarray(zn(n, kr))
+        return H, H / kr, (H + kr * zn(n, kr, derivative=True)) / kr
+
+    # the regular modes are finite at the origin, where only n = 1 is non-zero
+    origin = kr == 0
+    kr = np.where(origin, 1, kr)
+    limit = 1 / 3 if n == 1 else 0
+    H = zn(n, kr)
+    Hp = zn(n, kr, derivative=True)
+
+    return (
+        np.where(origin, 0, H),
+        np.where(origin, limit, H / kr),
+        np.where(origin, 2 * limit, (H + kr * Hp) / kr),
+    )
+
+
 # TODO: this whole interface could probably be nicer...
 # TODO: specify spherical flag (either in VSH or the N/M functions themselves)
-# TODO: expansion issues at origin (r=0) for incident modes
 def VSH(n, m, mode=vsh_mode.outgoing):
     """Electric and magnetic vector spherical harmonic function.
 
@@ -50,23 +71,20 @@ def VSH(n, m, mode=vsh_mode.outgoing):
     tau_f = special.tau_func
     Pnm = special.associated_legendre
 
-    zn = get_zn(mode)
-
     def N(r, theta, phi, k):
-        H = zn(n, k * r)
-        Hp = zn(n, k * r, derivative=True)
+        _, H_kr, dH_kr = _radial_functions(n, k * r, mode)
         Pnm_val = Pnm(n, m, np.cos(theta))
 
-        factor = (H + r * k * Hp) * np.exp(1j * m * phi) / (k * r)
+        factor = dH_kr * np.exp(1j * m * phi)
 
-        r_comp = n * (n + 1) * Pnm_val * H / (k * r) * np.exp(1j * m * phi)
+        r_comp = n * (n + 1) * Pnm_val * H_kr * np.exp(1j * m * phi)
         theta_comp = tau_f(n, m, theta) * factor
         phi_comp = 1j * pi_f(n, m, theta) * factor
 
         return np.array([r_comp, theta_comp, phi_comp])
 
     def M(r, theta, phi, k):
-        H = zn(n, k * r)
+        H, _, _ = _radial_functions(n, k * r, mode)
         factor = H * np.exp(1j * m * phi)
 
         theta_comp = 1j * pi_f(n, m, theta) * factor
@@ -90,12 +108,20 @@ def VSH_far(n, m, mode=vsh_mode.outgoing):
     pi_f = special.pi_func
     tau_f = special.tau_func
     zn = get_zn_far(mode)
-    sign = -1 if mode is vsh_mode.ingoing else 1
+
+    def znp(n, z):
+        """Derivative of zn in the far-field limit."""
+        if mode is vsh_mode.outgoing:
+            return 1j * zn(n, z)
+        elif mode is vsh_mode.ingoing:
+            return -1j * zn(n, z)
+        else:
+            return -np.sin(z - (n + 1) * np.pi / 2) / z
 
     def N(r, theta, phi, k):
-        factor = sign * zn(n, k * r) * np.exp(1j * m * phi)
-        theta_comp = 1j * tau_f(n, m, theta) * factor
-        phi_comp = -pi_f(n, m, theta) * factor
+        factor = znp(n, k * r) * np.exp(1j * m * phi)
+        theta_comp = tau_f(n, m, theta) * factor
+        phi_comp = 1j * pi_f(n, m, theta) * factor
 
         return np.array([theta_comp, phi_comp])
 

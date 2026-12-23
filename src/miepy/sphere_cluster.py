@@ -272,7 +272,8 @@ class sphere_cluster:
 
         for i in range(self.Nparticles):
             rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
-            E_sph = expand(self.p_scat[i], self.material_data.k_b)(rad, theta, phi)
+            with np.errstate(divide="ignore", invalid="ignore"):  # singular at the center of the particle
+                E_sph = expand(self.p_scat[i], self.material_data.k_b)(rad, theta, phi)
             E += miepy.coordinates.vec_sph_to_cart(E_sph, theta, phi)
 
         if source:
@@ -294,6 +295,10 @@ class sphere_cluster:
             for i in range(self.Nparticles):
                 x0, y0, z0 = self.position[i]
                 idx = (x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2 < self.radius[i] ** 2
+                if self.material[i].name == "metal":
+                    E[:, idx] = 0  # fields vanish inside a perfect conductor
+                    continue
+
                 k_int = 2 * np.pi * self.material_data.n[i] / self.wavelength
 
                 rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
@@ -345,27 +350,30 @@ class sphere_cluster:
 
         for i in range(self.Nparticles):
             rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
-            H_sph = expand(
-                self.p_scat[i], self.material_data.k_b, eps=self.material_data.eps_b, mu=self.material_data.mu_b
-            )(rad, theta, phi)
+            with np.errstate(divide="ignore", invalid="ignore"):  # singular at the center of the particle
+                H_sph = expand(
+                    self.p_scat[i], self.material_data.k_b, eps=self.material_data.eps_b, mu=self.material_data.mu_b
+                )(rad, theta, phi)
             H += miepy.coordinates.vec_sph_to_cart(H_sph, theta, phi)
 
         if source:
             H += self.H_source(x, y, z, far=far, spherical=False)
 
             if self.interface is not None:
-                idx = z <= self.interface.z
+                # TODO: use the transmitted source beyond the interface (also for E_field)
                 reflected = self.source.reflect(self.interface, self.medium, self.wavelength)
-                H += reflected.H_field(x[idx], y[idx], z[idx], self.material_data.k_b, far=far, spherical=False)
-
-                transmitted = self.source.transmit(self.interface, self.medium, self.wavelength)
-                H += transmitted.H_field(x[~idx], y[~idx], z[~idx], self.material_data.k_b, far=far, spherical=False)
+                factor = (self.material_data.eps_b / self.material_data.mu_b) ** 0.5
+                H += factor * reflected.H_field(x, y, z, self.material_data.k_b, far=far, spherical=False)
 
         # TODO: what if x is scalar...
         if interior and not mask and not far:
             for i in range(self.Nparticles):
                 x0, y0, z0 = self.position[i]
                 idx = (x - x0) ** 2 + (y - y0) ** 2 + (z - z0) ** 2 < self.radius[i] ** 2
+                if self.material[i].name == "metal":
+                    H[:, idx] = 0  # fields vanish inside a perfect conductor
+                    continue
+
                 k_int = 2 * np.pi * self.material_data.n[i] / self.wavelength
 
                 rad, theta, phi = miepy.coordinates.cart_to_sph(x, y, z, origin=self.position[i])
@@ -424,7 +432,16 @@ class sphere_cluster:
         if radius is None:
             radius = 1e6 * 2 * np.pi / self.material_data.k_b
 
-        return self.H_field(radius, theta, phi, interior=False, source=source, far=True, spherical=True)[1:]
+        include_source = source and self.interface is None
+        H = self.H_field(radius, theta, phi, interior=False, source=include_source, far=True, spherical=True)[1:]
+        if source and self.interface is not None:
+            reflected = self.source.reflect(self.interface, self.medium, self.wavelength)
+            factor = (self.material_data.eps_b / self.material_data.mu_b) ** 0.5
+            H += factor * reflected.H_angular(
+                theta, phi, self.material_data.k_b, radius=radius, origin=self.origin
+            )
+
+        return H
 
     def cross_sections_per_multipole(self, lmax=None):
         """Compute the scattering, absorption, and extinction cross-section of the cluster per multipole.
