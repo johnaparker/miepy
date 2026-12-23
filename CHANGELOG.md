@@ -45,12 +45,41 @@
 - Bug fix: particles in a `cluster` that differed only in `tmatrix_lmax` shared one T-matrix
 - Bug fix: `sphere_cluster` accepted a list of materials whose length did not match the number of spheres; it now raises a `ValueError`
 - Bug fix: errors raised by plane wave fields with `spherical=True`, array-valued `origin`, `cluster_coefficients` with a reduced `lmax`, `sphere_cluster.E_angular(source=True)`, `y_translation_1d`, `z_translation_1d`, `drude_lorentz`, `material_info_by_author`, `plot_material_by_author`, `integral_project_source`, the interior of conducting spheres in `single_mie_sphere`, and printing `core_shell` and `dft_beam` objects
-- Bug fix: spherical Bessel functions were inaccurate for small arguments, giving wrong multipole cross-sections for particles within a few nm of the origin, and wrong fields near the center of a particle
+- Bug fix: spherical Bessel functions were inaccurate for small arguments, giving wrong multipole cross-sections for particles within a few nm of the origin (including one that `origin='auto'` centers on), and wrong fields near the center of a particle
 - Bug fix: the default BiCGSTAB solver could return an unconverged solution without any warning. The exact solver is now used if it does not converge, and a `RuntimeWarning` is issued
 - Bug fix: `grid_interpolate_source` read out-of-bounds memory at and just past the edge of a 2D grid. Positions outside of the grid now raise an error, as for 3D grids, and non-uniform grids are supported
 - Bug fix: solving the interactions of a small system could crash Python on Windows machines with many cores
 - Bug fix: `extended_precision=True` raised an error on Linux, since the build never detected libquadmath
 - Bug fix: invalid arguments to functions in `miepy.cpp` raise a `ValueError` instead of crashing Python
+
+## 1.1.0 - 2026-03-18
+- New C++ T-matrix solver for non-spherical particles and `sphere_cluster_particle`. It replaces the Fortran NFM-DS code, so building MiePy no longer needs a Fortran compiler
+- Optional GPU backend using JAX: `pip install miepy[gpu]`, then `miepy.backends.set_backend('gpu')`
+- `cluster` and `sphere_cluster` accept a `method` argument to choose the solver: `miepy.solver.bicgstab` (default) or `miepy.solver.exact`
+- `extended_precision` option for spheroids, ellipsoids, regular prisms and cubes, and a warning when a T-matrix calculation is ill-conditioned
+- Faster interactions, forces, torques and plane wave expansions
+- Bug fix: `core_shell` particles in a `cluster` had T-matrices with the wrong phase, which could give negative absorption (since 0.6.0)
+
+## 1.0.2 - 2025-10-14
+- New `miepy` command to run the examples, e.g. `uvx miepy fields`. The examples are now installed with the package
+
+## 1.0.1 - 2025-10-13
+- Release workflow fixes only; no changes to the package
+
+## 1.0.0 - 2025-10-13
+- Wheels for Windows and Intel macOS. The macOS wheels now require macOS 15
+- No changes to the API or to results
+
+## 0.6.0 - 2025-10-12
+- Python 3.11 or newer is required, with wheels for Python 3.11 to 3.13 on Linux and Apple silicon macOS
+- Works with current versions of NumPy; `spherical` replaces `spherical_functions` as a dependency
+- New `vsh_source` for a single vector spherical harmonic mode
+- `E_field` and `H_field` functions for `single_mie_core_shell`
+- New predefined material: Cr
+- Bug fix: wrong Mie coefficients for core-shell particles
+- Bug fix: `miepy.core_shell` was not importable from the top-level package
+- Bug fix: all `sphere_cluster_particle` objects in a `cluster` shared the T-matrix of the first one
+- Bug fix: the x and y components of a `point_dipole` were too weak by a factor of sqrt(2) relative to z
 
 ## 0.5 - 2020-05-11
 - New types of particles: `sphere_cluster_particle` for reducing a collection of spheres to a single particle. `miepy.core_shell` for a core-shell particle.
@@ -62,7 +91,29 @@
 - Other small performance enhancements
 - Bug fix: forces and torques off by an index of refraction of the medium
 
-## 0.4 - 2019-05-30
+## 0.4.4 - 2020-04-26
+- Bug fix: forces and torques off by an index of refraction of the medium
+- Gaussian and Hermite-Gaussian beams use the angular profile from 0.4.2 again, undoing the change in 0.4.3
+
+## 0.4.3 - 2020-03-20
+- First versions of `dft_beam`, `core_shell` and `cluster.microscope`, described under 0.5
+- `force` and `torque` of a cluster now return arrays of shape `[N, 3]` instead of `[3, N]`
+- `E_angular` and `H_angular` of sources accept an `origin`
+- `miepy.dielectric` to create a material from its index of refraction or permittivity
+- Different angular profile for tightly focused Gaussian and Hermite-Gaussian beams
+- VPython is now a dependency
+- Bug fix: beams were not expanded again when `lmax` changed
+- Bug fix: tightly focused beams could fail to converge
+- Bug fix: `reduced_index` returned the index of the mode with the opposite m
+
+## 0.4.2 - 2019-05-09
+- `source` and `wavelength` are now required arguments of `cluster` and `sphere_cluster`
+- Functions for loading and creating materials moved from `miepy.materials` to `miepy.material_functions`
+- Removed the `interface` argument from the field functions of `sphere_cluster`
+- Combined sources can be reflected and transmitted by an interface
+- `point_dipole` supports far-fields and spherical coordinates
+
+## 0.4 - 2019-05-02
 - Support for including an interface (substrate) in the simulation; all sources can be transmitted and reflected
 - Non-axisymmetric particles are now supported; ellipsoids, cubes, and regular prisms are defined
 - Focal fields of focused beams are computed exactly using the angular spectrum rather than via paraxial limit expressions
@@ -74,6 +125,10 @@
 - Performance critical code re-written in C++ and binded using pybind11; large speed-up for smaller clusters
 - Experimental support for OpenMP for shared-memory parallel execution
 - Platform support: now builds on Linux, MacOS and Windows
+
+## 0.4.0 - 2018-09-26
+- First release on PyPI, with wheels for Linux and macOS. An early version of 0.4 (released as 0.4.1), with the C++ code, OpenMP support and T-matrix caching
+- Periodic lattices in one and two dimensions
 
 ## 0.3 - 2018-07-16
 - Extension to non-spherical particles (spheroids and cylinders) using the T-matrix method
