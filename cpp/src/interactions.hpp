@@ -22,7 +22,13 @@ struct bicgstab_result {
 bicgstab_result bicgstab_profiled(const Ref<const ComplexMatrix>& A,
         const Ref<const ComplexVector>& b, int maxiter = 1000, double tolerance = 1e-5);
 
-ComplexVector solve_linear_system(const Ref<const ComplexMatrix>& agg_tmatrix,
+struct linear_solve_result {
+    ComplexVector solution;
+    double residual;    // relative residual, |b - A*x|/|b|
+    bool fallback;      // true if BiCGSTAB did not converge and the direct solver was used instead
+};
+
+linear_solve_result solve_linear_system(const Ref<const ComplexMatrix>& agg_tmatrix,
         const Ref<const ComplexVector>& p_src, solver method = solver::bicgstab);
 
 ComplexVector apply_block_preconditioner(const Ref<const ComplexMatrix>& M_inv_blocks,
@@ -33,7 +39,7 @@ bicgstab_result bicgstab_preconditioned_profiled(const Ref<const ComplexMatrix>&
         const Ref<const ComplexMatrix>& M_inv_blocks, int block_size,
         int maxiter = 1000, double tolerance = 1e-5);
 
-ComplexVector solve_linear_system_preconditioned(const Ref<const ComplexMatrix>& agg_tmatrix,
+linear_solve_result solve_linear_system_preconditioned(const Ref<const ComplexMatrix>& agg_tmatrix,
         const Ref<const ComplexVector>& p_src,
         const Ref<const ComplexMatrix>& M_inv_blocks, int block_size,
         solver method = solver::bicgstab);

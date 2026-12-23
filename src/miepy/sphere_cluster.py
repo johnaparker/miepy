@@ -52,7 +52,7 @@ class sphere_cluster:
         symmetry      (optional) specify system symmetries (default: no symmetries)
         interface     (optional) include an infinite interface (default: no interface)
         interactions  (optional) If True, include particle interactions (bool, default=True).
-        method        (optional) solver method: miepy.solver.bicgstab or miepy.solver.exact (default: bicgstab)
+        method        (optional) solver method: miepy.solver.bicgstab or miepy.solver.exact (default: bicgstab, which falls back to exact if it does not converge)
         """
         ### sphere properties
         self.position = np.asarray(np.atleast_2d(position), dtype=float)

@@ -4,6 +4,7 @@
 #include <pybind11/stl.h>
 #include "tmatrix/tmatrix_ebcm.hpp"
 #include "tmatrix/tmatrix_ebcm_nonaxial.hpp"
+#include "validate.hpp"
 
 namespace py = pybind11;
 
@@ -23,6 +24,9 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint,
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
+
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
 
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
@@ -117,6 +121,9 @@ void bind_tmatrix_submodule(py::module &m) {
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -210,6 +217,9 @@ void bind_tmatrix_submodule(py::module &m) {
            bool extended_precision, bool conducting)
            -> std::pair<py::array_t<std::complex<double>>, py::array_t<std::complex<double>>> {
 
+            require(m >= 0, "m must be non-negative");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
+
             int Nrank = lmax;
             int Nmax = (m == 0) ? Nrank : (Nrank - m + 1);
             if (Nmax <= 0) {
@@ -290,6 +300,9 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint,
            bool use_ds, bool complex_plane, double eps_z,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
+
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint >= 1, "the number of quadrature points must be at least 1");
 
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
@@ -383,6 +396,9 @@ void bind_tmatrix_submodule(py::module &m) {
            int lmax, int Nint1, int Nint2,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
 
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint1 >= 1 && Nint2 >= 1, "the number of quadrature points must be at least 1");
+
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
 
@@ -463,6 +479,10 @@ void bind_tmatrix_submodule(py::module &m) {
            double k, std::complex<double> n_rel,
            int lmax, int Nint1, int Nint2,
            bool extended_precision, bool conducting) -> py::array_t<std::complex<double>> {
+
+            require(N >= 3, "a regular prism must have at least 3 sides");
+            require(lmax >= 1, "lmax must be at least 1");
+            require(Nint1 >= 1 && Nint2 >= 1, "the number of quadrature points must be at least 1");
 
             int rmax = lmax * (lmax + 2);
             tmatrix::TmatrixResult tm_result;
