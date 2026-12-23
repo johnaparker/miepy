@@ -3,7 +3,7 @@ import numpy as np
 import miepy
 
 
-def tmatrix_sphere(radius, wavelength, eps, eps_m, lmax, conducting=False):
+def tmatrix_sphere(radius, wavelength, eps, eps_m, lmax, conducting=False, mu=1, mu_m=1):
     """Compute the T-matrix of a sphere, using regular Mie theory.
 
     Arguments:
@@ -13,14 +13,16 @@ def tmatrix_sphere(radius, wavelength, eps, eps_m, lmax, conducting=False):
         eps_m       medium permittivity
         lmax        maximum number of multipoles
         conducting  if True, calculate for conducting sphere (default: False)
+        mu          particle permeability (default: 1)
+        mu_m        medium permeability (default: 1)
     """
     rmax = miepy.vsh.lmax_to_rmax(lmax)
     tmatrix = np.zeros([2, rmax, 2, rmax], dtype=complex)
-    k_medium = 2 * np.pi * eps_m**0.5 / wavelength
+    k_medium = 2 * np.pi * (eps_m * mu_m) ** 0.5 / wavelength
 
     for i, n, _m in miepy.mode_indices(lmax):
         an, bn = miepy.mie_single.mie_sphere_scattering_coefficients(
-            radius, n, eps, 1, eps_m, 1, k_medium, conducting=conducting
+            radius, n, eps, mu, eps_m, mu_m, k_medium, conducting=conducting
         )
         tmatrix[0, i, 0, i] = an
         tmatrix[1, i, 1, i] = bn
@@ -28,7 +30,9 @@ def tmatrix_sphere(radius, wavelength, eps, eps_m, lmax, conducting=False):
     return tmatrix
 
 
-def tmatrix_core_shell(radius, thickness, wavelength, eps_core, eps_shell, eps_m, lmax):
+def tmatrix_core_shell(
+    radius, thickness, wavelength, eps_core, eps_shell, eps_m, lmax, mu_core=1, mu_shell=1, mu_m=1
+):
     """Compute the T-matrix of a core-shell, using regular Mie theory.
 
     Arguments:
@@ -38,15 +42,18 @@ def tmatrix_core_shell(radius, thickness, wavelength, eps_core, eps_shell, eps_m
         eps_shell  shell permittivity
         eps_m       medium permittivity
         lmax        maximum number of multipoles
+        mu_core     core permeability (default: 1)
+        mu_shell    shell permeability (default: 1)
+        mu_m        medium permeability (default: 1)
     """
     rmax = miepy.vsh.lmax_to_rmax(lmax)
     tmatrix = np.zeros([2, rmax, 2, rmax], dtype=complex)
     particle = miepy.single_mie_core_shell(
         radius,
         radius + thickness,
-        material_in=miepy.dielectric(eps=eps_core),
-        material_out=miepy.dielectric(eps=eps_shell),
-        medium=miepy.dielectric(eps=eps_m),
+        material_in=miepy.dielectric(eps=eps_core, mu=mu_core),
+        material_out=miepy.dielectric(eps=eps_shell, mu=mu_shell),
+        medium=miepy.dielectric(eps=eps_m, mu=mu_m),
         lmax=lmax,
         wavelength=wavelength,
     )
@@ -295,7 +302,7 @@ def _build_reexpansion_matrix(positions, origin, lmax_p, lmax_out, k):
     return R
 
 
-def tmatrix_sphere_cluster(pos, radii, lmax, lmax_cluster, wavelength, eps, eps_m, **kwargs):
+def tmatrix_sphere_cluster(pos, radii, lmax, lmax_cluster, wavelength, eps, eps_m, mu=1, mu_m=1, **kwargs):
     """Compute the T-matrix of a rigid sphere cluster.
 
     Uses Mie theory, VSH translations, and the aggregate T-matrix formulation
@@ -312,6 +319,8 @@ def tmatrix_sphere_cluster(pos, radii, lmax, lmax_cluster, wavelength, eps, eps_
         wavelength      incident wavelength
         eps[N]          particle permittivities (or scalar)
         eps_m           medium permittivity
+        mu[N]           particle permeabilities (or scalar; default: 1)
+        mu_m            medium permeability (default: 1)
         kwargs          additional keywords (ignored)
     """
     pos = np.asarray(pos, dtype=float)
@@ -326,9 +335,10 @@ def tmatrix_sphere_cluster(pos, radii, lmax, lmax_cluster, wavelength, eps, eps_
         lmax_arr = np.full(Nparticles, lmax_arr[0], dtype=int)
     if len(eps_arr) == 1:
         eps_arr = np.full(Nparticles, eps_arr[0])
+    mu_arr = np.broadcast_to(np.asarray(mu, dtype=complex), Nparticles)
 
     lmax_internal = int(np.max(lmax_arr))
-    k = 2 * np.pi * eps_m**0.5 / wavelength
+    k = 2 * np.pi * (eps_m * mu_m) ** 0.5 / wavelength
     origin = np.zeros(3)
     rmax_p = miepy.vsh.lmax_to_rmax(lmax_internal)
     rmax_out = miepy.vsh.lmax_to_rmax(lmax_cluster)
@@ -338,7 +348,7 @@ def tmatrix_sphere_cluster(pos, radii, lmax, lmax_cluster, wavelength, eps, eps_
     for i in range(Nparticles):
         for n in range(1, int(lmax_arr[i]) + 1):
             an, bn = miepy.mie_single.mie_sphere_scattering_coefficients(
-                radii[i], n, eps_arr[i], 1, eps_m, 1, k
+                radii[i], n, eps_arr[i], mu_arr[i], eps_m, mu_m, k
             )
             mie[i, 0, n - 1] = an
             mie[i, 1, n - 1] = bn

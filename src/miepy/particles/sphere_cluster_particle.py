@@ -47,8 +47,10 @@ class sphere_cluster_particle(particle):
 
     def compute_tmatrix(self, lmax, wavelength, eps_m, **kwargs):
         eps = np.empty(self.Nparticles, dtype=complex)
+        mu = np.empty(self.Nparticles, dtype=complex)
         for i in range(self.Nparticles):
             eps[i] = self.p_material[i].eps(wavelength)
+            mu[i] = self.p_material[i].mu(wavelength)
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_sphere_cluster(
             self.p_position - self.com,
@@ -58,6 +60,8 @@ class sphere_cluster_particle(particle):
             wavelength,
             eps,
             eps_m,
+            mu=mu,
+            mu_m=kwargs.get("mu_m", 1),
         )
 
         self.tmatrix_fixed = miepy.tmatrix.tmatrix_reduce_lmax(self.tmatrix_fixed, lmax)

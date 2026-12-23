@@ -22,7 +22,7 @@ def mie_sphere_scattering_coefficients(radius, n, eps, mu, eps_b, mu_b, k, condu
         conducting  if True, calculate for conducting sphere (default: False)
     """
     xvals = k * radius
-    m_ratio = (eps / eps_b) ** 0.5
+    m_ratio = (eps * mu / (eps_b * mu_b)) ** 0.5
     jn = riccati_1_single(n, xvals)
     yn = riccati_3_single(n, xvals)
 
@@ -53,7 +53,7 @@ def mie_sphere_interior_coefficients(radius, n, eps, mu, eps_b, mu_b, k, conduct
         conducting  if True, calculate for conducting sphere (default: False)
     """
     xvals = k * radius
-    m_ratio = (eps / eps_b) ** 0.5
+    m_ratio = (eps * mu / (eps_b * mu_b)) ** 0.5
     mt = m_ratio * mu_b / mu
 
     jn = riccati_1_single(n, xvals)

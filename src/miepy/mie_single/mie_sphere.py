@@ -27,7 +27,7 @@ def mie_sphere_scattering_coefficients(radius, n, eps, mu, eps_b, mu_b, k, condu
         conducting  if True, calculate for conducting sphere (default: False)
     """
     xvals = k * radius
-    m = (eps / eps_b) ** 0.5
+    m = (eps * mu / (eps_b * mu_b)) ** 0.5
     jn = riccati_1_single(n, xvals)
     yn = riccati_3_single(n, xvals)
 
@@ -36,7 +36,6 @@ def mie_sphere_scattering_coefficients(radius, n, eps, mu, eps_b, mu_b, k, condu
         b = jn[0] / yn[0]
     else:
         jnm = riccati_1_single(n, m * xvals)
-        m = (eps / eps_b) ** 0.5
         mt = m * mu_b / mu
 
         a = (mt * jnm[0] * jn[1] - jn[0] * jnm[1]) / (mt * jnm[0] * yn[1] - yn[0] * jnm[1])
@@ -59,7 +58,7 @@ def mie_sphere_interior_coefficients(radius, n, eps, mu, eps_b, mu_b, k, conduct
         conducting  if True, calculate for conducting sphere (default: False)
     """
     xvals = k * radius
-    m = (eps / eps_b) ** 0.5
+    m = (eps * mu / (eps_b * mu_b)) ** 0.5
     mt = m * mu_b / mu
 
     jn = riccati_1_single(n, xvals)
@@ -123,7 +122,7 @@ class single_mie_sphere:
     def solve_exterior(self):
         """Solve for the exterior of the sphere, the an and bn coefficients."""
         xvals = self.material_data["k"] * self.radius
-        m = (self.material_data["eps"] / self.material_data["eps_b"]) ** 0.5
+        m = self.material_data["n"] / self.material_data["n_b"]
         mt = m * self.material_data["mu_b"] / self.material_data["mu"]
 
         jn = riccati_1(self.lmax, xvals)
@@ -147,7 +146,7 @@ class single_mie_sphere:
         """Solve for the interior of the sphere, the cn and dn coefficients."""
         # TODO shouldn't this be multiplied by self.radius?
         xvals = self.material_data["k"] * self.radius
-        m = (self.material_data["eps"] / self.material_data["eps_b"]) ** 0.5
+        m = self.material_data["n"] / self.material_data["n_b"]
         mt = m * self.material_data["mu_b"] / self.material_data["mu"]
 
         jn = riccati_1(self.lmax, xvals)

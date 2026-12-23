@@ -83,7 +83,9 @@ class cluster:
                 self.particles[i]._rotate_fixed_tmatrix()
                 self.tmatrix[i] = self.particles[i].tmatrix
             else:
-                self.tmatrix[i] = self.particles[i].compute_tmatrix(lmax, wavelength, self.medium.eps(wavelength))
+                self.tmatrix[i] = self.particles[i].compute_tmatrix(
+                    lmax, wavelength, self.medium.eps(wavelength), mu_m=self.medium.mu(wavelength)
+                )
                 tmatrices[key] = self.particles[i].tmatrix_fixed
 
         ### set the origin

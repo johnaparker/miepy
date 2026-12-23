@@ -114,6 +114,76 @@ def test_fields_inside_perfect_conductor(make):
     assert not sol.H_field(x, 0 * x, 0 * x).any()
 
 
+### magnetic materials
+
+
+def magnetic_cross_sections(eps, mu, medium=vacuum):
+    """Scattering cross-section of the same sphere for each of the available solvers."""
+    radius, lmax = 100 * nm, 4
+    material = miepy.constant_material(eps, mu)
+    kwargs = dict(source=x_polarized, wavelength=wavelength, lmax=lmax, medium=medium)
+    layers = miepy.core_shell([0, 0, 0], 60 * nm, 40 * nm, material, material)
+    return [
+        miepy.single_mie_sphere(radius, material, wavelength, lmax, medium=medium).cross_sections().scattering[0],
+        miepy.sphere_cluster(position=[0, 0, 0], radius=radius, material=material, **kwargs).cross_sections().scattering,
+        miepy.cluster(particles=miepy.sphere([0, 0, 0], radius, material), **kwargs).cross_sections().scattering,
+        miepy.cluster(particles=layers, **kwargs).cross_sections().scattering,
+    ]
+
+
+@pytest.mark.parametrize("eps, mu", [(4, 1), (4, 2), (3 + 0.2j, 1.5 + 0.1j)])
+def test_magnetic_sphere_duality(eps, mu):
+    """Swapping eps and mu exchanges the E and H fields, so the cross-section is the same."""
+    C1, C2 = magnetic_cross_sections(eps, mu), magnetic_cross_sections(mu, eps)
+    assert np.allclose(C1 + C2, C1[0], rtol=1e-8, atol=0)
+
+
+def test_magnetic_medium():
+    """Only eps*mu and mu relative to the medium matter if the wavelength in the medium is the same."""
+    C1 = magnetic_cross_sections(8, 3, medium=miepy.constant_material(2, 1.5))
+    C2 = magnetic_cross_sections(12, 2, medium=miepy.constant_material(3, 1))
+    assert np.allclose(C1 + C2, C1[0], rtol=1e-8, atol=0)
+
+
+@pytest.mark.parametrize("make", [make_cluster, make_sphere_cluster])
+def test_magnetic_sphere_fields(make):
+    """No backscattering for eps = mu (Kerker's condition), and tangential E and H are continuous at the surface."""
+    position = [[0, 0, 0]]
+    sol = make(miepy.constant_material(3, 3), position)
+    forward, backward = np.linalg.norm(sol.E_angular(np.array([0, np.pi]), np.zeros(2)), axis=0)
+    assert backward < 1e-10 * forward
+
+    sol = make(miepy.constant_material(2.5, 1.8), position, lmax=8)
+    theta, phi = np.array([0.4, 1.3, 2.5]), np.array([0.2, 2.0, 4.0])
+    for field in (sol.E_field, sol.H_field):
+        inside, outside = (field(r, theta, phi, spherical=True)[1:] for r in (99.999 * nm, 100.001 * nm))
+        assert np.allclose(inside, outside, rtol=0, atol=1e-3)
+
+
+def test_magnetic_sphere_cluster_particle():
+    material = miepy.constant_material(3, 1.5)
+    medium = miepy.constant_material(1.5, 1.2)
+    position = np.array([[-60, 0, 0], [60, 0, 0]]) * nm
+    kwargs = dict(source=x_polarized, wavelength=wavelength, medium=medium, lmax=5)
+    particle = miepy.sphere_cluster_particle(position, 50 * nm, material, lmax=5)
+    C1 = miepy.cluster(particles=particle, **kwargs).cross_sections()
+    C2 = miepy.sphere_cluster(position=position, radius=50 * nm, material=material, **kwargs).cross_sections()
+    assert np.allclose(C1.scattering, C2.scattering, rtol=1e-3, atol=0)
+
+
+@pytest.mark.parametrize("mu, mu_medium", [(2, 1), (1, 2)])
+def test_magnetic_non_spherical_particle(mu, mu_medium):
+    particle = miepy.spheroid([0, 0, 0], 50 * nm, 100 * nm, miepy.constant_material(4, mu))
+    with pytest.raises(NotImplementedError, match="permeability"):
+        miepy.cluster(
+            particles=particle,
+            source=x_polarized,
+            wavelength=wavelength,
+            lmax=2,
+            medium=miepy.constant_material(1, mu_medium),
+        )
+
+
 ### far-fields
 
 
@@ -175,7 +245,7 @@ def test_lattice_supercell(axis, theta):
 
 
 @pytest.mark.parametrize("z", [0, 130 * nm, -170 * nm])
-@pytest.mark.parametrize("theta", [0, 0.6])
+@pytest.mark.parametrize("theta", [0, 0.6, np.pi - 0.6, np.pi, -0.6])
 def test_plane_wave_interface_boundary_conditions(z, theta):
     """Tangential E and H are continuous across the interface, wherever it is placed."""
     n1, n2 = 1.33, 1.7
@@ -202,6 +272,47 @@ def test_interface_translation_invariance():
         ).cross_sections()
 
     assert np.allclose(cross_sections(0), cross_sections(250 * nm), rtol=1e-6, atol=0)
+
+
+def test_interface_mirror_symmetry():
+    """A sphere above the interface, lit from above, is the mirror image of a sphere below it, lit from below."""
+
+    def solve(z, theta, polarization):
+        return make_sphere_cluster(
+            absorbing,
+            [0, 0, z],
+            medium=water,
+            source=plane_wave(polarization, theta=theta, phi=0.3),
+            interface=miepy.interface(miepy.constant_material(index=1.7)),
+            method=miepy.solver.exact,
+        )
+
+    below = solve(-200 * nm, 0.5, [1, 0.5j])
+    above = solve(200 * nm, np.pi - 0.5, [-1, 0.5j])
+    assert np.allclose(below.cross_sections(), above.cross_sections(), rtol=1e-8, atol=0)
+    F1, F2 = below.force()[0], above.force()[0]
+    assert np.allclose(F1, F2 * [1, 1, -1], rtol=0, atol=1e-8 * np.linalg.norm(F1))
+
+
+@pytest.mark.parametrize("theta", [np.pi, 0])
+def test_normal_incidence_reflection(theta):
+    interface = miepy.interface(glass)
+    assert np.allclose(interface.reflection_coefficients(theta, wavelength, vacuum), [0.2, -0.2])
+
+
+@pytest.mark.parametrize("theta, direction", [(0.9, 1), (np.pi - 0.9, -1), (-0.9, 1)])
+def test_total_internal_reflection(theta, direction):
+    """All of the power is reflected, and the transmitted wave decays away from the interface."""
+    interface = miepy.interface(vacuum)
+    r = np.array(interface.reflection_coefficients(theta, wavelength, glass))
+    assert np.allclose(np.abs(r), 1)
+
+    almost_lossless = miepy.interface(miepy.constant_material(index=1 + 1e-9j))
+    assert np.allclose(r, almost_lossless.reflection_coefficients(theta, wavelength, glass), rtol=0, atol=1e-6)
+
+    transmitted = plane_wave([1, 1], theta=theta).transmit(interface, glass, wavelength)
+    near, far = (np.linalg.norm(transmitted.E_field(0.0, 0.0, direction * z, k)) for z in (0, 300 * nm))
+    assert far < 0.2 * near
 
 
 def test_H_field_with_interface():

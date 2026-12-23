@@ -208,7 +208,7 @@ class plane_wave(polarized_propagating_source):
     def transmit(self, interface, medium, wavelength):
         m = interface.get_relative_index(wavelength, medium)
 
-        theta = np.arcsin(np.sin(self.theta) / m)
+        theta = interface.transmission_angle(self.theta, wavelength, medium)
         phi = self.phi
         k = 2 * np.pi * medium.index(wavelength) / wavelength
         phase = self.phase + k * (self.k_hat[2] - m * np.cos(theta)) * interface.z
